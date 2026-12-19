@@ -553,7 +553,7 @@
                 ["Undo and Redo", "If something changed"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"],
+                ["Trash, aliases and tags", "Aliases and Links"],
                 ["Trash, aliases and tags", "Tags"]
               ]
             },
@@ -580,7 +580,7 @@
                 ["Undo and Redo", "If something changed"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"],
+                ["Trash, aliases and tags", "Aliases and Links"],
                 ["Trash, aliases and tags", "Tags"]
               ]
             },
@@ -957,7 +957,7 @@
                 ["When names collide", "Each item or all"],
                 ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"],
-                ["Trash, aliases and tags", "Aliases"]
+                ["Trash, aliases and tags", "Aliases and Links"]
               ]
             },
             {
@@ -1180,7 +1180,11 @@
           ],
           [
             {"shortcuts": [], "topic": "search", "rows": [["Results", "After changes"]]},
-            {"shortcuts": [], "topic": "files", "rows": [["Undo and Redo", "What you can undo"]]},
+            {
+              "shortcuts": [],
+              "topic": "files",
+              "rows": [["Undo and Redo", "What you can undo"], ["Trash, aliases and tags", "Aliases and Links"]]
+            },
             {"shortcuts": [], "topic": "tabs", "rows": [["Saved views", "The Views window"]]},
             {"shortcuts": [], "topic": "reading", "rows": [["The Viewer", "The file’s commands"]]},
             {
@@ -1266,7 +1270,7 @@
                 ["Undo and Redo", "Undo"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"]
+                ["Trash, aliases and tags", "Aliases and Links"]
               ]
             },
             {
@@ -2054,7 +2058,7 @@
                 ["Undo and Redo", "If something changed"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"],
+                ["Trash, aliases and tags", "Aliases and Links"],
                 ["Trash, aliases and tags", "Tags"]
               ]
             },
@@ -2080,7 +2084,7 @@
                 ["Undo and Redo", "If something changed"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"],
+                ["Trash, aliases and tags", "Aliases and Links"],
                 ["Trash, aliases and tags", "Tags"]
               ]
             },
@@ -2441,7 +2445,7 @@
                 ["When names collide", "Each item or all"],
                 ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"],
-                ["Trash, aliases and tags", "Aliases"]
+                ["Trash, aliases and tags", "Aliases and Links"]
               ]
             },
             {
@@ -2669,7 +2673,11 @@
           ],
           [
             {"shortcuts": [], "topic": "search", "rows": [["Results", "After changes"]]},
-            {"shortcuts": [], "topic": "files", "rows": [["Undo and Redo", "What you can undo"]]},
+            {
+              "shortcuts": [],
+              "topic": "files",
+              "rows": [["Undo and Redo", "What you can undo"], ["Trash, aliases and tags", "Aliases and Links"]]
+            },
             {"shortcuts": [], "topic": "tabs", "rows": [["Saved views", "The Views window"]]},
             {"shortcuts": [], "topic": "reading", "rows": [["The Viewer", "The file’s commands"]]},
             {
@@ -2750,7 +2758,7 @@
                 ["Undo and Redo", "Undo"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"]
+                ["Trash, aliases and tags", "Aliases and Links"]
               ]
             },
             {
@@ -3093,7 +3101,7 @@
                 ["Undo and Redo", "If something changed"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"],
+                ["Trash, aliases and tags", "Aliases and Links"],
                 ["Trash, aliases and tags", "Tags"]
               ]
             },
@@ -3120,7 +3128,7 @@
                 ["Undo and Redo", "If something changed"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"],
+                ["Trash, aliases and tags", "Aliases and Links"],
                 ["Trash, aliases and tags", "Tags"]
               ]
             },
@@ -3497,7 +3505,7 @@
                 ["When names collide", "Each item or all"],
                 ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"],
-                ["Trash, aliases and tags", "Aliases"]
+                ["Trash, aliases and tags", "Aliases and Links"]
               ]
             },
             {
@@ -3710,7 +3718,11 @@
           ],
           [
             {"shortcuts": [], "topic": "search", "rows": [["Results", "After changes"]]},
-            {"shortcuts": [], "topic": "files", "rows": [["Undo and Redo", "What you can undo"]]},
+            {
+              "shortcuts": [],
+              "topic": "files",
+              "rows": [["Undo and Redo", "What you can undo"], ["Trash, aliases and tags", "Aliases and Links"]]
+            },
             {"shortcuts": [], "topic": "tabs", "rows": [["Saved views", "The Views window"]]},
             {"shortcuts": [], "topic": "reading", "rows": [["The Viewer", "The file’s commands"]]},
             {
@@ -3796,7 +3808,7 @@
                 ["Undo and Redo", "Undo"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"]
+                ["Trash, aliases and tags", "Aliases and Links"]
               ]
             },
             {
@@ -4175,7 +4187,7 @@
                 ["Undo and Redo", "If something changed"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"],
+                ["Trash, aliases and tags", "Aliases and Links"],
                 ["Trash, aliases and tags", "Tags"]
               ]
             },
@@ -4202,7 +4214,7 @@
                 ["Undo and Redo", "If something changed"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"],
+                ["Trash, aliases and tags", "Aliases and Links"],
                 ["Trash, aliases and tags", "Tags"]
               ]
             },
@@ -4566,7 +4578,7 @@
                 ["When names collide", "Each item or all"],
                 ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"],
-                ["Trash, aliases and tags", "Aliases"]
+                ["Trash, aliases and tags", "Aliases and Links"]
               ]
             },
             {
@@ -4788,7 +4800,11 @@
           ],
           [
             {"shortcuts": [], "topic": "search", "rows": [["Results", "After changes"]]},
-            {"shortcuts": [], "topic": "files", "rows": [["Undo and Redo", "What you can undo"]]},
+            {
+              "shortcuts": [],
+              "topic": "files",
+              "rows": [["Undo and Redo", "What you can undo"], ["Trash, aliases and tags", "Aliases and Links"]]
+            },
             {"shortcuts": [], "topic": "tabs", "rows": [["Saved views", "The Views window"]]},
             {"shortcuts": [], "topic": "reading", "rows": [["The Viewer", "The file’s commands"]]},
             {
@@ -4876,7 +4892,7 @@
                 ["Undo and Redo", "Undo"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"]
+                ["Trash, aliases and tags", "Aliases and Links"]
               ]
             },
             {
@@ -5221,7 +5237,7 @@
                 ["Undo and Redo", "If something changed"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"],
+                ["Trash, aliases and tags", "Aliases and Links"],
                 ["Trash, aliases and tags", "Tags"]
               ]
             },
@@ -5248,7 +5264,7 @@
                 ["Undo and Redo", "If something changed"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"],
+                ["Trash, aliases and tags", "Aliases and Links"],
                 ["Trash, aliases and tags", "Tags"]
               ]
             },
@@ -5625,7 +5641,7 @@
                 ["When names collide", "Each item or all"],
                 ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"],
-                ["Trash, aliases and tags", "Aliases"]
+                ["Trash, aliases and tags", "Aliases and Links"]
               ]
             },
             {
@@ -5838,7 +5854,11 @@
           ],
           [
             {"shortcuts": [], "topic": "search", "rows": [["Results", "After changes"]]},
-            {"shortcuts": [], "topic": "files", "rows": [["Undo and Redo", "What you can undo"]]},
+            {
+              "shortcuts": [],
+              "topic": "files",
+              "rows": [["Undo and Redo", "What you can undo"], ["Trash, aliases and tags", "Aliases and Links"]]
+            },
             {"shortcuts": [], "topic": "tabs", "rows": [["Saved views", "The Views window"]]},
             {"shortcuts": [], "topic": "reading", "rows": [["The Viewer", "The file’s commands"]]},
             {
@@ -5924,7 +5944,7 @@
                 ["Undo and Redo", "Undo"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"]
+                ["Trash, aliases and tags", "Aliases and Links"]
               ]
             },
             {
@@ -6506,7 +6526,7 @@
                 ["Undo and Redo", "If something changed"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"],
+                ["Trash, aliases and tags", "Aliases and Links"],
                 ["Trash, aliases and tags", "Tags"]
               ]
             },
@@ -6531,7 +6551,7 @@
                 ["Undo and Redo", "If something changed"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"],
+                ["Trash, aliases and tags", "Aliases and Links"],
                 ["Trash, aliases and tags", "Tags"]
               ]
             },
@@ -6757,7 +6777,7 @@
                 ["When names collide", "Each item or all"],
                 ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"],
-                ["Trash, aliases and tags", "Aliases"]
+                ["Trash, aliases and tags", "Aliases and Links"]
               ]
             },
             {
@@ -6943,7 +6963,11 @@
           [],
           [
             {"shortcuts": [], "topic": "search", "rows": [["Results", "After changes"]]},
-            {"shortcuts": [], "topic": "files", "rows": [["Undo and Redo", "What you can undo"]]},
+            {
+              "shortcuts": [],
+              "topic": "files",
+              "rows": [["Undo and Redo", "What you can undo"], ["Trash, aliases and tags", "Aliases and Links"]]
+            },
             {"shortcuts": [], "topic": "tabs", "rows": [["Saved views", "The Views window"]]},
             {"shortcuts": [], "topic": "reading", "rows": [["The Viewer", "The file’s commands"]]},
             {
@@ -6996,7 +7020,7 @@
                 ["Undo and Redo", "Undo"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"]
+                ["Trash, aliases and tags", "Aliases and Links"]
               ]
             },
             {
@@ -7301,7 +7325,7 @@
                 ["Undo and Redo", "If something changed"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"],
+                ["Trash, aliases and tags", "Aliases and Links"],
                 ["Trash, aliases and tags", "Tags"]
               ]
             },
@@ -7327,7 +7351,7 @@
                 ["Undo and Redo", "If something changed"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"],
+                ["Trash, aliases and tags", "Aliases and Links"],
                 ["Trash, aliases and tags", "Tags"]
               ]
             },
@@ -7689,7 +7713,7 @@
                 ["When names collide", "Each item or all"],
                 ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"],
-                ["Trash, aliases and tags", "Aliases"]
+                ["Trash, aliases and tags", "Aliases and Links"]
               ]
             },
             {
@@ -7912,7 +7936,11 @@
           ],
           [
             {"shortcuts": [], "topic": "search", "rows": [["Results", "After changes"]]},
-            {"shortcuts": [], "topic": "files", "rows": [["Undo and Redo", "What you can undo"]]},
+            {
+              "shortcuts": [],
+              "topic": "files",
+              "rows": [["Undo and Redo", "What you can undo"], ["Trash, aliases and tags", "Aliases and Links"]]
+            },
             {"shortcuts": [], "topic": "tabs", "rows": [["Saved views", "The Views window"]]},
             {"shortcuts": [], "topic": "reading", "rows": [["The Viewer", "The file’s commands"]]},
             {
@@ -7998,7 +8026,7 @@
                 ["Undo and Redo", "Undo"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"]
+                ["Trash, aliases and tags", "Aliases and Links"]
               ]
             },
             {
@@ -8352,7 +8380,7 @@
                 ["Undo and Redo", "If something changed"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"],
+                ["Trash, aliases and tags", "Aliases and Links"],
                 ["Trash, aliases and tags", "Tags"]
               ]
             },
@@ -8378,7 +8406,7 @@
                 ["Undo and Redo", "If something changed"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"],
+                ["Trash, aliases and tags", "Aliases and Links"],
                 ["Trash, aliases and tags", "Tags"]
               ]
             },
@@ -8755,7 +8783,7 @@
                 ["When names collide", "Each item or all"],
                 ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"],
-                ["Trash, aliases and tags", "Aliases"]
+                ["Trash, aliases and tags", "Aliases and Links"]
               ]
             },
             {
@@ -8968,7 +8996,11 @@
           ],
           [
             {"shortcuts": [], "topic": "search", "rows": [["Results", "After changes"]]},
-            {"shortcuts": [], "topic": "files", "rows": [["Undo and Redo", "What you can undo"]]},
+            {
+              "shortcuts": [],
+              "topic": "files",
+              "rows": [["Undo and Redo", "What you can undo"], ["Trash, aliases and tags", "Aliases and Links"]]
+            },
             {"shortcuts": [], "topic": "tabs", "rows": [["Saved views", "The Views window"]]},
             {"shortcuts": [], "topic": "reading", "rows": [["The Viewer", "The file’s commands"]]},
             {
@@ -9054,7 +9086,7 @@
                 ["Undo and Redo", "Undo"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"]
+                ["Trash, aliases and tags", "Aliases and Links"]
               ]
             },
             {
@@ -9460,7 +9492,7 @@
                 ["Undo and Redo", "If something changed"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"],
+                ["Trash, aliases and tags", "Aliases and Links"],
                 ["Trash, aliases and tags", "Tags"]
               ]
             },
@@ -9487,7 +9519,7 @@
                 ["Undo and Redo", "If something changed"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"],
+                ["Trash, aliases and tags", "Aliases and Links"],
                 ["Trash, aliases and tags", "Tags"]
               ]
             },
@@ -9858,7 +9890,7 @@
                 ["When names collide", "Each item or all"],
                 ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"],
-                ["Trash, aliases and tags", "Aliases"]
+                ["Trash, aliases and tags", "Aliases and Links"]
               ]
             },
             {
@@ -10071,7 +10103,11 @@
           ],
           [
             {"shortcuts": [], "topic": "search", "rows": [["Results", "After changes"]]},
-            {"shortcuts": [], "topic": "files", "rows": [["Undo and Redo", "What you can undo"]]},
+            {
+              "shortcuts": [],
+              "topic": "files",
+              "rows": [["Undo and Redo", "What you can undo"], ["Trash, aliases and tags", "Aliases and Links"]]
+            },
             {"shortcuts": [], "topic": "tabs", "rows": [["Saved views", "The Views window"]]},
             {"shortcuts": [], "topic": "reading", "rows": [["The Viewer", "The file’s commands"]]},
             {
@@ -10158,7 +10194,7 @@
                 ["Undo and Redo", "Undo"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"]
+                ["Trash, aliases and tags", "Aliases and Links"]
               ]
             },
             {
@@ -10501,7 +10537,7 @@
                 ["Undo and Redo", "If something changed"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"],
+                ["Trash, aliases and tags", "Aliases and Links"],
                 ["Trash, aliases and tags", "Tags"]
               ]
             },
@@ -10528,7 +10564,7 @@
                 ["Undo and Redo", "If something changed"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"],
+                ["Trash, aliases and tags", "Aliases and Links"],
                 ["Trash, aliases and tags", "Tags"]
               ]
             },
@@ -10904,7 +10940,7 @@
                 ["When names collide", "Each item or all"],
                 ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"],
-                ["Trash, aliases and tags", "Aliases"]
+                ["Trash, aliases and tags", "Aliases and Links"]
               ]
             },
             {
@@ -11121,7 +11157,11 @@
           ],
           [
             {"shortcuts": [], "topic": "search", "rows": [["Results", "After changes"]]},
-            {"shortcuts": [], "topic": "files", "rows": [["Undo and Redo", "What you can undo"]]},
+            {
+              "shortcuts": [],
+              "topic": "files",
+              "rows": [["Undo and Redo", "What you can undo"], ["Trash, aliases and tags", "Aliases and Links"]]
+            },
             {"shortcuts": [], "topic": "tabs", "rows": [["Saved views", "The Views window"]]},
             {"shortcuts": [], "topic": "reading", "rows": [["The Viewer", "The file’s commands"]]},
             {
@@ -11207,7 +11247,7 @@
                 ["Undo and Redo", "Undo"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"]
+                ["Trash, aliases and tags", "Aliases and Links"]
               ]
             },
             {
@@ -11625,7 +11665,7 @@
                 ["Undo and Redo", "If something changed"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"],
+                ["Trash, aliases and tags", "Aliases and Links"],
                 ["Trash, aliases and tags", "Tags"]
               ]
             },
@@ -11652,7 +11692,7 @@
                 ["Undo and Redo", "If something changed"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"],
+                ["Trash, aliases and tags", "Aliases and Links"],
                 ["Trash, aliases and tags", "Tags"]
               ]
             },
@@ -12023,7 +12063,7 @@
                 ["When names collide", "Each item or all"],
                 ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"],
-                ["Trash, aliases and tags", "Aliases"]
+                ["Trash, aliases and tags", "Aliases and Links"]
               ]
             },
             {
@@ -12230,7 +12270,11 @@
           ],
           [
             {"shortcuts": [], "topic": "search", "rows": [["Results", "After changes"]]},
-            {"shortcuts": [], "topic": "files", "rows": [["Undo and Redo", "What you can undo"]]},
+            {
+              "shortcuts": [],
+              "topic": "files",
+              "rows": [["Undo and Redo", "What you can undo"], ["Trash, aliases and tags", "Aliases and Links"]]
+            },
             {"shortcuts": [], "topic": "tabs", "rows": [["Saved views", "The Views window"]]},
             {"shortcuts": [], "topic": "reading", "rows": [["The Viewer", "The file’s commands"]]},
             {
@@ -12315,7 +12359,7 @@
                 ["Undo and Redo", "Undo"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"]
+                ["Trash, aliases and tags", "Aliases and Links"]
               ]
             },
             {
@@ -12695,7 +12739,7 @@
                 ["Undo and Redo", "If something changed"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"],
+                ["Trash, aliases and tags", "Aliases and Links"],
                 ["Trash, aliases and tags", "Tags"]
               ]
             },
@@ -12722,7 +12766,7 @@
                 ["Undo and Redo", "If something changed"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"],
+                ["Trash, aliases and tags", "Aliases and Links"],
                 ["Trash, aliases and tags", "Tags"]
               ]
             },
@@ -13088,7 +13132,7 @@
                 ["When names collide", "Each item or all"],
                 ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"],
-                ["Trash, aliases and tags", "Aliases"]
+                ["Trash, aliases and tags", "Aliases and Links"]
               ]
             },
             {
@@ -13311,7 +13355,11 @@
           ],
           [
             {"shortcuts": [], "topic": "search", "rows": [["Results", "After changes"]]},
-            {"shortcuts": [], "topic": "files", "rows": [["Undo and Redo", "What you can undo"]]},
+            {
+              "shortcuts": [],
+              "topic": "files",
+              "rows": [["Undo and Redo", "What you can undo"], ["Trash, aliases and tags", "Aliases and Links"]]
+            },
             {"shortcuts": [], "topic": "tabs", "rows": [["Saved views", "The Views window"]]},
             {"shortcuts": [], "topic": "reading", "rows": [["The Viewer", "The file’s commands"]]},
             {
@@ -13392,7 +13440,7 @@
                 ["Undo and Redo", "Undo"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"]
+                ["Trash, aliases and tags", "Aliases and Links"]
               ]
             },
             {
@@ -13756,7 +13804,7 @@
                 ["Undo and Redo", "If something changed"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"],
+                ["Trash, aliases and tags", "Aliases and Links"],
                 ["Trash, aliases and tags", "Tags"]
               ]
             },
@@ -13783,7 +13831,7 @@
                 ["Undo and Redo", "If something changed"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"],
+                ["Trash, aliases and tags", "Aliases and Links"],
                 ["Trash, aliases and tags", "Tags"]
               ]
             },
@@ -14171,7 +14219,7 @@
                 ["When names collide", "Each item or all"],
                 ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"],
-                ["Trash, aliases and tags", "Aliases"]
+                ["Trash, aliases and tags", "Aliases and Links"]
               ]
             },
             {
@@ -14383,7 +14431,11 @@
           ],
           [
             {"shortcuts": [], "topic": "search", "rows": [["Results", "After changes"]]},
-            {"shortcuts": [], "topic": "files", "rows": [["Undo and Redo", "What you can undo"]]},
+            {
+              "shortcuts": [],
+              "topic": "files",
+              "rows": [["Undo and Redo", "What you can undo"], ["Trash, aliases and tags", "Aliases and Links"]]
+            },
             {"shortcuts": [], "topic": "tabs", "rows": [["Saved views", "The Views window"]]},
             {"shortcuts": [], "topic": "reading", "rows": [["The Viewer", "The file’s commands"]]},
             {
@@ -14464,7 +14516,7 @@
                 ["Undo and Redo", "Undo"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"]
+                ["Trash, aliases and tags", "Aliases and Links"]
               ]
             },
             {
@@ -14874,7 +14926,7 @@
                 ["Undo and Redo", "If something changed"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"],
+                ["Trash, aliases and tags", "Aliases and Links"],
                 ["Trash, aliases and tags", "Tags"]
               ]
             },
@@ -14901,7 +14953,7 @@
                 ["Undo and Redo", "If something changed"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"],
+                ["Trash, aliases and tags", "Aliases and Links"],
                 ["Trash, aliases and tags", "Tags"]
               ]
             },
@@ -15249,7 +15301,7 @@
                 ["When names collide", "Each item or all"],
                 ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"],
-                ["Trash, aliases and tags", "Aliases"]
+                ["Trash, aliases and tags", "Aliases and Links"]
               ]
             },
             {
@@ -15461,7 +15513,11 @@
           ],
           [
             {"shortcuts": [], "topic": "search", "rows": [["Results", "After changes"]]},
-            {"shortcuts": [], "topic": "files", "rows": [["Undo and Redo", "What you can undo"]]},
+            {
+              "shortcuts": [],
+              "topic": "files",
+              "rows": [["Undo and Redo", "What you can undo"], ["Trash, aliases and tags", "Aliases and Links"]]
+            },
             {"shortcuts": [], "topic": "tabs", "rows": [["Saved views", "The Views window"]]},
             {"shortcuts": [], "topic": "reading", "rows": [["The Viewer", "The file’s commands"]]},
             {
@@ -15542,7 +15598,7 @@
                 ["Undo and Redo", "Undo"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"]
+                ["Trash, aliases and tags", "Aliases and Links"]
               ]
             },
             {
@@ -15895,7 +15951,7 @@
                 ["Undo and Redo", "If something changed"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"],
+                ["Trash, aliases and tags", "Aliases and Links"],
                 ["Trash, aliases and tags", "Tags"]
               ]
             },
@@ -15922,7 +15978,7 @@
                 ["Undo and Redo", "If something changed"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"],
+                ["Trash, aliases and tags", "Aliases and Links"],
                 ["Trash, aliases and tags", "Tags"]
               ]
             },
@@ -16299,7 +16355,7 @@
                 ["When names collide", "Each item or all"],
                 ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"],
-                ["Trash, aliases and tags", "Aliases"]
+                ["Trash, aliases and tags", "Aliases and Links"]
               ]
             },
             {
@@ -16522,7 +16578,11 @@
           ],
           [
             {"shortcuts": [], "topic": "search", "rows": [["Results", "After changes"]]},
-            {"shortcuts": [], "topic": "files", "rows": [["Undo and Redo", "What you can undo"]]},
+            {
+              "shortcuts": [],
+              "topic": "files",
+              "rows": [["Undo and Redo", "What you can undo"], ["Trash, aliases and tags", "Aliases and Links"]]
+            },
             {"shortcuts": [], "topic": "tabs", "rows": [["Saved views", "The Views window"]]},
             {"shortcuts": [], "topic": "reading", "rows": [["The Viewer", "The file’s commands"]]},
             {
@@ -16608,7 +16668,7 @@
                 ["Undo and Redo", "Undo"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"]
+                ["Trash, aliases and tags", "Aliases and Links"]
               ]
             },
             {
@@ -17049,7 +17109,7 @@
                 ["Undo and Redo", "If something changed"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"],
+                ["Trash, aliases and tags", "Aliases and Links"],
                 ["Trash, aliases and tags", "Tags"]
               ]
             },
@@ -17087,7 +17147,7 @@
                 ["Undo and Redo", "If something changed"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"],
+                ["Trash, aliases and tags", "Aliases and Links"],
                 ["Trash, aliases and tags", "Tags"]
               ]
             },
@@ -17475,7 +17535,7 @@
                 ["When names collide", "Each item or all"],
                 ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"],
-                ["Trash, aliases and tags", "Aliases"]
+                ["Trash, aliases and tags", "Aliases and Links"]
               ]
             },
             {
@@ -17692,7 +17752,11 @@
           ],
           [
             {"shortcuts": [], "topic": "search", "rows": [["Results", "After changes"]]},
-            {"shortcuts": [], "topic": "files", "rows": [["Undo and Redo", "What you can undo"]]},
+            {
+              "shortcuts": [],
+              "topic": "files",
+              "rows": [["Undo and Redo", "What you can undo"], ["Trash, aliases and tags", "Aliases and Links"]]
+            },
             {"shortcuts": [], "topic": "tabs", "rows": [["Saved views", "The Views window"]]},
             {"shortcuts": [], "topic": "reading", "rows": [["The Viewer", "The file’s commands"]]},
             {
@@ -17778,7 +17842,7 @@
                 ["Undo and Redo", "Undo"],
                 ["Trash, aliases and tags", "Move to Trash"],
                 ["Trash, aliases and tags", "The Trash"],
-                ["Trash, aliases and tags", "Aliases"]
+                ["Trash, aliases and tags", "Aliases and Links"]
               ]
             },
             {

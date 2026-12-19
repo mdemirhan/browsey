@@ -521,9 +521,9 @@ extension HelpContent {
                                 "The Empty button at the top of the Trash empties it, after asking. {deleteImmediately} deletes the selected items there for good."
                         ),
                         HelpRow(
-                            label: "Aliases",
+                            label: "Aliases and Links",
                             description:
-                                "{makeAlias} makes an alias beside each item, and {makeSymbolicLink} makes a symbolic link. File ▸ Links & Aliases also makes them in a folder you choose, and relative links, which keep working when their folder moves. {showOriginal} selects the original of an alias or link."
+                                "{makeAlias} makes an alias beside each item. An alias finds its item even after the item moves. {makeSymbolicLink} makes a symbolic link, for Terminal, scripts and git. It breaks if the item moves. A relative symbolic link keeps working when the link and the item move together, for example when you rename, copy or zip the folder that holds both. File ▸ Links & Aliases also makes them in a folder you choose. {showOriginal} selects the original of an alias or link."
                         ),
                         HelpRow(
                             label: "Tags",
@@ -1427,13 +1427,13 @@ extension HelpContent {
             group: .files, .command(.makeSymbolicLink), "Make a symbolic link to each selected item beside it"),
         HelpShortcutItem(
             group: .files, .command(.makeRelativeSymbolicLink),
-            "Make a link beside each selected item that holds just its name"),
+            "Make a symbolic link beside each item that works when both move together"),
         HelpShortcutItem(
             group: .files, .command(.makeSymbolicLinkIn),
             "Make a symbolic link to each selected item in a folder you choose"),
         HelpShortcutItem(
             group: .files, .command(.makeRelativeSymbolicLinkIn),
-            "Make relative links to the selected items in a folder you choose"),
+            "Make symbolic links in a folder you choose that work when both move together"),
         HelpShortcutItem(
             group: .files, .command(.showOriginal), "Select the original of the selected alias or symbolic link"),
         HelpShortcutItem(

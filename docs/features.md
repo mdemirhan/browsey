@@ -495,7 +495,10 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 - **Show in Finder**: shows the same selected item in Finder.
 - **Aliases and symbolic links**: Finder aliases work and sort as in Finder (`⌃⌘A` makes an alias; *Show Original* `⌥⌘R` reveals the target).
   Symbolic links are drawn with a chain where an alias has the arrow.
-  *Make Symbolic Link* makes one for Terminal, scripts and git, which don't follow aliases, and *Make Relative Symbolic Link* one that holds the way from its own folder, so it keeps working when the folder is renamed, copied or archived.
+  *Make Symbolic Link* makes one for Terminal, scripts and git, which don't follow aliases.
+  *Make Relative Symbolic Link* makes a symbolic link that finds the item from where the link is, not from the item's full path.
+  It keeps working when the link and the item move together: for example, when you rename the folder that holds both, copy it to another disk or zip it.
+  A plain symbolic link breaks once the item moves, but an alias finds it again.
   *Make Alias In…*, *Make Symbolic Link In…* and *Make Relative Symbolic Link In…* make them in a folder chosen in the Move To box.
   All six are in File ▸ Links & Aliases and the same submenu of an item's right-click menu.
 - **Native system icons**: every file and folder shows macOS's own icons.

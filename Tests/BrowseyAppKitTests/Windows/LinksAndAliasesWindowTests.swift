@@ -205,8 +205,8 @@ extension ExplorerWindowlessTests {
         private func refusesAnotherDisk(_ disk: String) async throws {
             let window = try await open()
             let refusal =
-                "\u{201C}note.txt\u{201D} is on another disk, so a relative link to it would break once that disk is "
-                + "mounted under another name. Use Make Symbolic Link In\u{2026} instead."
+                "\u{201C}note.txt\u{201D} is on another disk. A relative link to it would break if that disk\u{2019}s "
+                + "name changed. Use Make Symbolic Link In\u{2026} instead."
             for typed in [disk, disk + "/New"] {
                 let box = try openBox(window, .makeRelativeSymbolicLinkIn, ["note.txt"])
                 submit(box, typed, in: window)

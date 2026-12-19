@@ -186,7 +186,7 @@ public struct RelativeLinkError: Error, LocalizedError, Equatable {
     public let original: DiskPath
 
     public var errorDescription: String? {
-        "\u{201C}\(original.name)\u{201D} is on another disk, so a relative link to it would break once that disk is "
-            + "mounted under another name. Use Make Symbolic Link In\u{2026} instead."
+        "\u{201C}\(original.name)\u{201D} is on another disk. A relative link to it would break if that disk\u{2019}s "
+            + "name changed. Use Make Symbolic Link In\u{2026} instead."
     }
 }
