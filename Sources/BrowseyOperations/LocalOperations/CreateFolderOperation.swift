@@ -9,12 +9,12 @@ extension WriteCoordinator {
     @discardableResult
     public func createFolder(
         parentDirectoryPath: DiskPath, folderName: String, nextFreeName: Bool = false, preserveExactName: Bool = false,
-        window: any WriteOperationWindow
+        window: any WriteOperationWindow, stop: StopSignal? = nil
     ) async throws -> WriteOperationHandle {
         if let refusal = ItemNames.error(for: folderName, preserveWhitespace: preserveExactName) {
             throw WriteCoordinatorError(refusal)
         }
-        return try await prepareWithReservedSlot {
+        return try await prepareWithReservedSlot(stop: stop) {
             try await self.prepareNewItem(
                 parentDirectoryPath: parentDirectoryPath, name: folderName, nextFreeName: nextFreeName,
                 preserveExactName: preserveExactName, nextFree: Self.nextFreeFolderPath)

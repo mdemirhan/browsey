@@ -115,6 +115,13 @@ The sheet judges every item it was opened on, also those the settings would leav
 the rename judges the items it is asked to rename.
 Several folders of one disk are renamed together.
 
+### Stop ends a write still waiting on its disk
+
+Rename, New Folder, New File, Paste as File, Move to Trash, Delete Immediately, New Folder with Selection and the Rename sheet first look at their items on the disk, holding the one write slot so nothing starts meanwhile.
+On a share that stopped answering that look can wait for as long as the share takes, and every window's writes are refused as busy.
+Stop on the window's card (it shows after a moment, as for any write) ends the wait at once, and so does closing the window: nothing was changed, the slot is free for the other windows, and what the disk answers later is dropped.
+Tags and permissions are changed during that look, so Stop doesn't end theirs.
+
 ### A disk mounted in a folder is never replaced
 
 A folder on another disk than the folder holding it is where a disk is mounted (a share at `~/mnt/server`, a disk image at a mount point of its own).

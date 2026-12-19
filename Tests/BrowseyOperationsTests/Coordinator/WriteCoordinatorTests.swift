@@ -216,6 +216,84 @@ import Testing
         await coordinator.shutDown(maxWaitMs: 0)
     }
 
+    @Test func stopFreesTheSlotOfARenameStillBeingCheckedAndWhatTheCheckFindsLaterIsDropped() async throws {
+        let coordinator = WriteCoordinator(writeService: StubWriteService(), fileSystem: TestLocalFileSystem.stub())
+        let window = TestWindow()
+        let report = try await Coordinators.analyze(coordinator, window)
+        let gate = TestGate()
+        let stop = StopSignal()
+        let check = CheckEnded()
+        let preparing = Task {
+            try await coordinator.prepareWithReservedSlot(
+                stop: stop,
+                {
+                    await gate.wait()
+                    check.ended = true
+                }, then: { _, _ in check.started = true })
+        }
+        _ = try await Coordinators.waitFor { gate.waiting ? true : nil }
+
+        stop.stop()
+        await #expect(throws: StopError.self) { try await preparing.value }
+        // The check still waits on its disk, and a paste starts meanwhile.
+        try coordinator.startCopyPaste(CopyPasteStart(report: report, policy: Coordinators.skipMerge), window: window)
+        let paste = coordinator.activeOperationId
+
+        gate.open()
+        _ = try await Coordinators.waitFor { check.ended ? true : nil }
+        #expect(!check.started)
+        #expect(coordinator.activeOperationId == paste)
+        #expect(coordinator.slotIsTaken)
+        await coordinator.shutDown(maxWaitMs: 0)
+    }
+
+    // Stop pressed as the check's answer came, before the turn that would start the write: nothing starts.
+    @Test func aStopThatComesWithTheAnswerStartsNothing() async throws {
+        let coordinator = WriteCoordinator(writeService: StubWriteService(), fileSystem: TestLocalFileSystem.stub())
+        let stop = StopSignal()
+        let check = CheckEnded()
+        await #expect(throws: StopError.self) {
+            try await coordinator.prepareWithReservedSlot(
+                stop: stop,
+                {
+                    // Stopped after the answer is given, before the turn that would start the write.
+                    DispatchQueue.main.async { stop.stop() }
+                    return 7
+                }, then: { _, _ in check.started = true })
+        }
+        #expect(!check.started)
+        #expect(!coordinator.slotIsTaken)
+    }
+
+    // Quitting while a write's check waits on a disk that doesn't answer ends the check at once, rather than waiting out
+    // the limit.
+    @Test func quittingEndsACheckThatWaitsOnItsDisk() async throws {
+        let coordinator = WriteCoordinator(writeService: StubWriteService(), fileSystem: TestLocalFileSystem.stub())
+        let gate = TestGate()
+        let preparing = Task {
+            try await coordinator.prepareWithReservedSlot(stop: StopSignal(), { await gate.wait() }, then: { _, _ in })
+        }
+        _ = try await Coordinators.waitFor { gate.waiting ? true : nil }
+        // Another window's write refused as busy meanwhile leaves the first one's Stop as it was.
+        await #expect(throws: WriteCoordinatorError.busy) {
+            try await coordinator.prepareWithReservedSlot(stop: StopSignal(), { 1 }, then: { _, _ in })
+        }
+        let quitting = ContinuousClock.now
+        await coordinator.shutDown(maxWaitMs: 30_000)
+        #expect(ContinuousClock.now - quitting < .seconds(5))
+        await #expect(throws: StopError.self) { try await preparing.value }
+        gate.open()
+    }
+
+    @Test func aCheckThatAnswersBeforeStopStartsAsBefore() async throws {
+        let coordinator = WriteCoordinator(writeService: StubWriteService(), fileSystem: TestLocalFileSystem.stub())
+        let stop = StopSignal()
+        let value = try await coordinator.prepareWithReservedSlot(stop: stop, { 7 }, then: { found, _ in found })
+        stop.stop()
+        #expect(value == 7)
+        #expect(!coordinator.slotIsTaken)
+    }
+
     @Test func passesPerItemChoicesAndStandingRuntimeAnswersToTheWriteService() async throws {
         let service = StubWriteService()
         let coordinator = WriteCoordinator(writeService: service, fileSystem: TestLocalFileSystem.stub())
@@ -507,4 +585,11 @@ import Testing
         #expect(forgetsAtEnd == [1])
         await coordinator.shutDown(maxWaitMs: 0)
     }
+}
+
+/// What a check held on its disk did once it answered.
+@MainActor
+private final class CheckEnded {
+    var ended = false
+    var started = false
 }

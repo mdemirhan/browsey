@@ -15,14 +15,16 @@ extension WriteCoordinator {
     /// Renames one item in its folder. What the name and the disk allow is checked while the write slot is held for
     /// it, so nothing starts meanwhile; a refusal throws with the sentence to show.
     @discardableResult
-    public func rename(sourcePath: DiskPath, destinationName: String, window: any WriteOperationWindow) async throws
+    public func rename(
+        sourcePath: DiskPath, destinationName: String, window: any WriteOperationWindow, stop: StopSignal? = nil
+    ) async throws
         -> WriteOperationHandle
     {
         // A name no item can have (empty, holding a "/", too long) is refused before the slot is taken.
         if let refusal = ItemNames.error(for: destinationName) {
             throw WriteCoordinatorError(refusal)
         }
-        return try await prepareWithReservedSlot {
+        return try await prepareWithReservedSlot(stop: stop) {
             try await self.prepareRename(sourcePath: sourcePath, destinationName: destinationName)
         } then: { operation, reservation in
             let fileSystem = self.fileSystem

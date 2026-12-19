@@ -19,11 +19,12 @@ extension WriteCoordinator {
     /// Deletes the items for good. Only what is in a Trash may be, or what a Move to Trash of this window just found
     /// has no Trash to go to, and is still the item it was.
     @discardableResult
-    public func deleteImmediately(paths: [DiskPath], window: any WriteOperationWindow) async throws
+    public func deleteImmediately(paths: [DiskPath], window: any WriteOperationWindow, stop: StopSignal? = nil)
+        async throws
         -> WriteOperationHandle
     {
         try WriteGuards.assertNotProtectedPath(paths, homePath: homePath)
-        return try await prepareWithReservedSlot {
+        return try await prepareWithReservedSlot(stop: stop) {
             try await self.assertNotSystemLocation(paths, verb: "deleted")
             try await self.assertDeletableImmediately(paths, window: window)
         } then: { _, reservation in

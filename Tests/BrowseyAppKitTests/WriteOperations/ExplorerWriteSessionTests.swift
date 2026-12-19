@@ -399,6 +399,35 @@ private func gatheredPasteEnded(lockedMoved: Bool) -> WriteOperationEvent {
         withExtendedLifetime((other, otherHost)) {}
     }
 
+    // A folder on a share that stopped answering: Stop on the card ends the wait and frees the write slot for every
+    // window, while the disk's own call still waits.
+    @Test func stopEndsANewFolderWhoseFirstLookWaitsOnItsDisk() async throws {
+        let folder = try TemporaryDirectory()
+        defer { folder.remove() }
+        let disk = HeldMkdir(holdsStat: true)
+        let fixture = Fixture(fileSystem: disk)
+        let actions = fixture.actions
+        final class Outcome {
+            var value: WindowWriteActions.MadeFolder?
+        }
+        let outcome = Outcome()
+        let making = Task { outcome.value = await actions.makeFolder(at: DiskPath(folder.path).appending("New")) }
+        #expect(await waitUntil { disk.isHeld })
+        #expect(throws: WriteCoordinatorError.busy) { try fixture.coordinator.ensureNoWriteOperationInFlight() }
+
+        #expect(actions.cancel())
+
+        #expect(await waitUntil { outcome.value != nil })
+        #expect(outcome.value == .cancelled)
+        #expect(fixture.session.card == nil)
+        #expect(fixture.shown.isEmpty)
+        try fixture.coordinator.ensureNoWriteOperationInFlight()
+        disk.release()
+        await making.value
+        #expect(!FileManager.default.fileExists(atPath: folder.path + "/New"))
+        await fixture.coordinator.shutDown(maxWaitMs: 1_000)
+    }
+
     // What stops listening as the window closes is let go then: a listener that holds the session and the tab (Delete
     // Immediately offered after a Trash) no longer keeps them for as long as the app runs.
     @Test func aListenerThatStopsAsTheWindowClosesIsLetGo() {
@@ -850,12 +879,17 @@ private func gatheredPasteEnded(lockedMoved: Bool) -> WriteOperationEvent {
     }
 }
 
-/// The disk, but making a folder waits until let go.
+/// The disk, but making a folder (and with `holdsStat`, looking at an item through its links) waits until let go.
 private final class HeldMkdir: UndoFileSystem, @unchecked Sendable {
     private let disk = NativeWriteFileSystem()
     private let gate = DispatchSemaphore(value: 0)
     private let lock = NSLock()
     private var held = false
+    private let holdsStat: Bool
+
+    init(holdsStat: Bool = false) {
+        self.holdsStat = holdsStat
+    }
 
     var isHeld: Bool { lock.withLock { held } }
     func release() { gate.signal() }
@@ -909,7 +943,13 @@ private final class HeldMkdir: UndoFileSystem, @unchecked Sendable {
     func isQuarantined(_ path: DiskPath) -> Bool { disk.isQuarantined(path) }
     func fileSystemType(_ path: DiskPath) -> String? { disk.fileSystemType(path) }
     func lstat(_ path: DiskPath) throws -> WriteServiceStats { try disk.lstat(path) }
-    func stat(_ path: DiskPath) throws -> WriteServiceStats { try disk.stat(path) }
+    func stat(_ path: DiskPath) throws -> WriteServiceStats {
+        if holdsStat {
+            lock.withLock { held = true }
+            gate.wait()
+        }
+        return try disk.stat(path)
+    }
     func realpath(_ path: DiskPath) throws -> DiskPath { try disk.realpath(path) }
     func readdir(_ path: DiskPath) throws -> [String] { try disk.readdir(path) }
     func readlink(_ path: DiskPath) throws -> String { try disk.readlink(path) }

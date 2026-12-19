@@ -163,6 +163,8 @@ final class ExplorerWriteSession: WriteOperationWindow {
 
     /// Its window closed: what waits for its operation's end stops waiting.
     func windowClosed() {
+        // A write still being checked has changed nothing, and no window is left to show its card.
+        reviewStop?.stop()
         notify(.closed)
     }
 

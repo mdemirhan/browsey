@@ -18,10 +18,12 @@ extension WriteCoordinator {
     /// Renames several items at once, each in its own folder. What the request asks is checked while the write slot
     /// is held for it, so nothing starts meanwhile; a refusal throws with the sentence to show.
     @discardableResult
-    public func batchRename(_ payload: BatchRenameRequest, window: any WriteOperationWindow) async throws
+    public func batchRename(
+        _ payload: BatchRenameRequest, window: any WriteOperationWindow, stop: StopSignal? = nil
+    ) async throws
         -> WriteOperationHandle
     {
-        return try await prepareWithReservedSlot {
+        return try await prepareWithReservedSlot(stop: stop) {
             try await self.prepareBatchRename(payload)
         } then: { request, reservation in
             let fileSystem = LocalBatchRenameFileSystem(self.fileSystem)

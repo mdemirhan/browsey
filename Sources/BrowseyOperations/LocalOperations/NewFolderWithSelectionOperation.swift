@@ -32,7 +32,7 @@ extension WriteCoordinator {
     @discardableResult
     public func newFolderWithSelection(
         parentDirectoryPath: DiskPath, itemPaths: [DiskPath], copies: [NewFolderCopy] = [], folderName: String,
-        window: any WriteOperationWindow
+        window: any WriteOperationWindow, stop: StopSignal? = nil
     ) async throws -> WriteOperationHandle {
         if let refusal = ItemNames.error(for: folderName) {
             throw WriteCoordinatorError(refusal)
@@ -50,7 +50,7 @@ extension WriteCoordinator {
         }
         try WriteGuards.assertNotProtectedPath(items + copied, homePath: homePath)
         try WriteGuards.assertNotAlreadyInTrash(items, homePath: homePath)
-        return try await prepareWithReservedSlot {
+        return try await prepareWithReservedSlot(stop: stop) {
             try await self.assertNotSystemLocation(items, verb: "moved")
             let folderPath = try await self.prepareNewItem(
                 parentDirectoryPath: parent, name: folderName, nextFreeName: true, nextFree: Self.nextFreeFolderPath)

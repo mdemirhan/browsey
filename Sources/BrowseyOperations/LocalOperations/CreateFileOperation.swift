@@ -20,12 +20,13 @@ extension WriteCoordinator {
     @discardableResult
     public func createFile(
         parentDirectoryPath: DiskPath, fileName: String, contents: Data, nextFreeName: Bool = false,
-        action: WriteOperationAction = .pasteAsFile, window: any WriteOperationWindow
+        action: WriteOperationAction = .pasteAsFile, window: any WriteOperationWindow,
+        stop: StopSignal? = nil
     ) async throws -> WriteOperationHandle {
         if let refusal = ItemNames.error(for: fileName) {
             throw WriteCoordinatorError(refusal)
         }
-        return try await prepareWithReservedSlot {
+        return try await prepareWithReservedSlot(stop: stop) {
             try await self.prepareNewItem(
                 parentDirectoryPath: parentDirectoryPath, name: fileName, nextFreeName: nextFreeName,
                 nextFree: Self.nextFreeFilePath)

@@ -29,11 +29,13 @@ extension WriteCoordinator {
     /// Moves the items to the Trash, one by one, going on past one that can't go. The Trash folders, what is already
     /// in the Trash, and the system's and the home folder's own folders are refused before anything starts.
     @discardableResult
-    public func trash(paths: [DiskPath], window: any WriteOperationWindow) async throws -> WriteOperationHandle {
+    public func trash(paths: [DiskPath], window: any WriteOperationWindow, stop: StopSignal? = nil) async throws
+        -> WriteOperationHandle
+    {
         try WriteGuards.assertNotProtectedPath(paths, homePath: homePath)
         try WriteGuards.assertNotAlreadyInTrash(paths, homePath: homePath)
         let homePath = homePath
-        return try await prepareWithReservedSlot {
+        return try await prepareWithReservedSlot(stop: stop) {
             try await self.assertNotSystemLocation(paths, verb: "moved to the Trash")
         } then: { _, reservation in
             let fileSystem = self.fileSystem

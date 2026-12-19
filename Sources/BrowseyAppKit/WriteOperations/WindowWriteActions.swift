@@ -324,8 +324,8 @@ final class WindowWriteActions {
             card: WriteOperationCardState(
                 action: .rename, stage: .starting, targetPath: path, totalItemCount: 1, currentSourcePath: path),
             showsRefusal: false
-        ) { [coordinator, session] in
-            try await coordinator.rename(sourcePath: path, destinationName: name, window: session)
+        ) { [coordinator, session] stop in
+            try await coordinator.rename(sourcePath: path, destinationName: name, window: session, stop: stop)
         }
     }
 
@@ -428,11 +428,11 @@ final class WindowWriteActions {
                 action: .newFolderWithSelection, stage: .starting, targetPath: folder,
                 totalItemCount: items.count + copied.count),
             showsRefusal: false,
-            start: { [coordinator, session] in
+            start: { [coordinator, session] stop in
                 try await coordinator.newFolderWithSelection(
                     parentDirectoryPath: folder, itemPaths: items, copies: copies,
                     folderName: name,
-                    window: session)
+                    window: session, stop: stop)
             })
         if case .queued = outcome { return outcome }
         if session.pendingInlineRenamePath == pendingPath { session.pendingInlineRenamePath = nil }
@@ -514,10 +514,10 @@ final class WindowWriteActions {
             beforeAdopting: { [weak self] _ in
                 self?.session.pendingTreeSelectionPath = selectInTree ? Self.childPath(folder, name) : nil
             },
-            start: { [coordinator, session] in
+            start: { [coordinator, session] stop in
                 try await coordinator.createFolder(
                     parentDirectoryPath: folder, folderName: name, nextFreeName: nextFreeName,
-                    preserveExactName: preserveExactName, window: session)
+                    preserveExactName: preserveExactName, window: session, stop: stop)
             })
     }
 
@@ -565,11 +565,11 @@ final class WindowWriteActions {
             card: WriteOperationCardState(action: .newFile, stage: .starting, targetPath: folder, totalItemCount: 1),
             showsRefusal: false,
             beforeAdopting: { [weak self] _ in self?.session.pendingTreeSelectionPath = nil },
-            start: { [coordinator, session] in
+            start: { [coordinator, session] stop in
                 // The listing may not know of an "untitled.txt" made elsewhere meanwhile.
                 try await coordinator.createFile(
                     parentDirectoryPath: folder, fileName: free, contents: contents, nextFreeName: true,
-                    action: .newFile, window: session)
+                    action: .newFile, window: session, stop: stop)
             })
         if case .queued = outcome { return outcome }
         if session.pendingInlineRenamePath == pendingPath { session.pendingInlineRenamePath = nil }
@@ -622,11 +622,11 @@ final class WindowWriteActions {
                 action: .pasteAsFile, stage: .starting, targetPath: folder, totalItemCount: 1),
             showsRefusal: false,
             beforeAdopting: { [weak self] _ in self?.session.pendingTreeSelectionPath = nil },
-            start: { [coordinator, session, data] in
+            start: { [coordinator, session, data] stop in
                 // The listing may not know of a "Pasted Image.png" made elsewhere meanwhile.
                 try await coordinator.createFile(
                     parentDirectoryPath: folder, fileName: free, contents: data, nextFreeName: true,
-                    window: session)
+                    window: session, stop: stop)
             })
         if case .queued = outcome { return outcome }
         // The file won't be made, so nothing is waiting to be renamed in its row.
@@ -648,7 +648,7 @@ final class WindowWriteActions {
             card: WriteOperationCardState(
                 action: .compress, stage: .starting, targetPath: first.parent, totalItemCount: paths.count),
             showsRefusal: true, beforeAdopting: { [weak self] _ in self?.session.pendingTreeSelectionPath = nil },
-            start: { [coordinator, session] in try await coordinator.compress(paths, window: session) })
+            start: { [coordinator, session] _ in try await coordinator.compress(paths, window: session) })
     }
 
     /// The archives `paths` taken apart, each next to itself, or into `folder` (Extract To); what they gave is
@@ -664,7 +664,7 @@ final class WindowWriteActions {
                 totalItemCount: paths.count),
             showsRefusal: reportsRefusals,
             beforeAdopting: { [weak self] _ in self?.session.pendingTreeSelectionPath = nil },
-            start: { [coordinator, session] in
+            start: { [coordinator, session] _ in
                 try await coordinator.extractArchives(
                     paths, into: folder, window: session)
             })
@@ -714,10 +714,10 @@ final class WindowWriteActions {
                 self?.session.pendingTreeSelectionPath = nil
                 if action == .trash { self?.offerDeleteWhenNoTrash(operationId) }
             },
-            start: { [coordinator, session] in
+            start: { [coordinator, session] stop in
                 action == .trash
-                    ? try await coordinator.trash(paths: paths, window: session)
-                    : try await coordinator.deleteImmediately(paths: paths, window: session)
+                    ? try await coordinator.trash(paths: paths, window: session, stop: stop)
+                    : try await coordinator.deleteImmediately(paths: paths, window: session, stop: stop)
             })
     }
 
@@ -804,13 +804,17 @@ final class WindowWriteActions {
     /// (a quick double ⌘⌫) then finds it taken. While another write runs, the busy notice is shown.
     private func startLocal(
         _ action: WriteOperationAction, card: WriteOperationCardState, showsRefusal: Bool,
-        beforeAdopting: ((String) -> Void)? = nil, start: () async throws -> WriteOperationHandle
+        beforeAdopting: ((String) -> Void)? = nil, start: (StopSignal) async throws -> WriteOperationHandle
     ) async -> CopyLikeOutcome {
         if refuseWhileBusy(.operation(action)) { return .cancelled }
         tab?.onFolderUsed?()
         session.applyCard(card)
+        // Stop on the card, or the window closing, ends a check that waits on a disk that doesn't answer.
+        let stop = StopSignal()
+        session.reviewStop = stop
+        defer { if session.reviewStop === stop { session.reviewStop = nil } }
         do {
-            let handle = try await session.early.whileStarting { try await start() }
+            let handle = try await session.early.whileStarting { try await start(stop) }
             beforeAdopting?(handle.operationId)
             session.adoptWriteOperation(handle.operationId)
             if session.activeOperationId == handle.operationId, session.card?.stage == .starting {
@@ -821,6 +825,7 @@ final class WindowWriteActions {
             return .queued(operationId: handle.operationId)
         } catch {
             session.applyCard(nil)
+            if error is StopError { return .cancelled }
             let message = errorMessage(error)
             if message.contains(WriteServiceMessages.writeOperationBusy) {
                 dialogs.showBusy(.operation(action), in: window)
@@ -995,8 +1000,8 @@ final class WindowWriteActions {
                 action: .batchRename, stage: .starting, targetPath: path, totalItemCount: items.count + copies.count,
                 currentSourcePath: path),
             showsRefusal: false
-        ) { [coordinator, session] in
-            try await coordinator.batchRename(request, window: session)
+        ) { [coordinator, session] stop in
+            try await coordinator.batchRename(request, window: session, stop: stop)
         }
     }
 
@@ -1014,8 +1019,8 @@ final class WindowWriteActions {
                 action: .batchRename, stage: .starting, targetPath: first,
                 totalItemCount: request.items.count + request.copies.count, currentSourcePath: first),
             showsRefusal: true
-        ) { [coordinator, session] in
-            try await coordinator.batchRename(request, window: session)
+        ) { [coordinator, session] stop in
+            try await coordinator.batchRename(request, window: session, stop: stop)
         }
     }
 
@@ -1035,7 +1040,7 @@ final class WindowWriteActions {
                 action: .convertImages, stage: .starting, targetPath: folders.count == 1 ? folders.first : nil,
                 totalItemCount: paths.count, currentSourcePath: first),
             showsRefusal: true
-        ) { [coordinator, session] in
+        ) { [coordinator, session] _ in
             try await coordinator.convertImages(
                 paths: paths, options: options, destination: destination,
                 window: session)
@@ -1081,7 +1086,7 @@ final class WindowWriteActions {
                 totalItemCount: paths.count, currentSourcePath: first),
             showsRefusal: reportsRefusals,
             beforeAdopting: { [weak self] _ in self?.session.pendingTreeSelectionPath = nil },
-            start: start)
+            start: { _ in try await start() })
     }
 
     // MARK: Sidecars

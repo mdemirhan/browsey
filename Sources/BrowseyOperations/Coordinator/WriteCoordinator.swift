@@ -96,6 +96,8 @@ public final class WriteCoordinator {
     var eventsBeforeStart: [String: CopyPasteProgressEvent]?
     // The Empty Trash running now, if any: Finder does it, so there is nothing to stop.
     var emptyTrashOperationId: String?
+    // What stops the reserved slot's wait (`prepareWithReservedSlot(stop:)`), while one waits.
+    var reservationStop: StopSignal?
     // What a Move to Trash found has no Trash to go to, for each window it was told to: the window may delete them
     // immediately next (it asks first, as Finder does), whatever another window sends to the Trash meanwhile. Each
     // is let go of once deleted, and all of them when the window closes (`itemsWithoutTrash`).
@@ -228,6 +230,56 @@ public final class WriteCoordinator {
         defer { freeWriteSlot(.reserved) }
         let value = try await prepare()
         return try start(value, SlotReservation())
+    }
+
+    /// `prepareWithReservedSlot`, where `stop` (Stop on the card, or its window closing) ends the wait for `prepare`
+    /// with `StopError` and frees the slot at once: a disk that stops answering would otherwise hold it for every
+    /// window. Only for a `prepare` that changes nothing, as it goes on by itself, its answer dropped, while other
+    /// writes run.
+    public func prepareWithReservedSlot<T: Sendable, R>(
+        stop: StopSignal?, _ prepare: @escaping @MainActor () async throws -> T,
+        then start: (T, SlotReservation) throws -> R
+    ) async throws -> R {
+        guard let stop else { return try await prepareWithReservedSlot(prepare, then: start) }
+        return try await prepareWithReservedSlot {
+            // Quitting stops it too, as it would otherwise wait out its limit for a disk that may never answer. Kept
+            // only once the slot is this one's: a request refused as busy meanwhile leaves it alone.
+            self.reservationStop = stop
+            defer { if self.reservationStop === stop { self.reservationStop = nil } }
+            return try await Self.answer(of: prepare, unless: stop)
+        } then: { value, reservation in
+            // Stopped as the answer came, before this turn: nothing starts.
+            try stop.throwIfStopped()
+            return try start(value, reservation)
+        }
+    }
+
+    /// `prepare`'s answer, or `StopError` as soon as `stop` stops, whichever comes first.
+    private static func answer<T: Sendable>(
+        of prepare: @escaping @MainActor () async throws -> T, unless stop: StopSignal
+    ) async throws -> T {
+        let ended = OSAllocatedUnfairLock(initialState: false)
+        return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<T, any Error>) in
+            @Sendable func end(_ result: Result<T, any Error>) {
+                let first = ended.withLock { done -> Bool in
+                    defer { done = true }
+                    return !done
+                }
+                if first { continuation.resume(with: result) }
+            }
+            let token = stop.onStop { end(.failure(StopError())) }
+            if token == nil { return end(.failure(StopError())) }
+            Task { @MainActor in
+                do {
+                    let value = try await prepare()
+                    stop.removeHandler(token)
+                    end(.success(value))
+                } catch {
+                    stop.removeHandler(token)
+                    end(.failure(error))
+                }
+            }
+        }
     }
 
     /// The slot passes from the reservation to `operationId` without being free in between. Refused once the app
@@ -582,6 +634,8 @@ public final class WriteCoordinator {
             return slot.givingWay
         }
         givingWay?.stop()
+        // A write still being checked has changed nothing: it ends now, and frees the slot.
+        reservationStop?.stop()
         // The operation is being stopped anyway; a window closing now has nothing to add. Its final event is still
         // sent to the window if it is open.
         watchedOperations.removeAll()
