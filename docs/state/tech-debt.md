@@ -56,8 +56,11 @@ Measured on 2026-12-16; the work for each is planned in [plans/maintainability.m
 ## Lists
 
 - **Items added or removed shown in place while grouped, and a change of order.**
-  Since 2026-11-28 items that come and go while the others keep their order are put in and taken out in place in the List, the Icons view and the Compact List (`ListChange`, up to 200 at a time), and a change to an item's details draws only its row.
-  Grouped, in the Previews view, with a rename under way or for a new order, every row is still drawn again (the scroll and the selection kept, each preview checked again): drawing every row held the main thread 26 to 60 ms in a folder of 3,000 items (median, by view; 76 ms at worst, 2026-11-22), about 200 ms in the packed views of 10,000.
+  Since 2026-11-28 items that come and go while the others keep their order are put in and taken out in place in the List, the Icons view, the Compact List and the Previews view (`ListChange`, up to 200 at a time), and a change to an item's details draws only its row.
+  Grouped, with a rename under way or for a new order, every row is still drawn again (the scroll and the selection kept, each preview checked again).
+  Measured 2026-12-19 (the optimized build, a maximized window, a file made by another app, the median of 20 changes): the turn that applies the change holds the main thread 45 ms grouped by Kind in the List against 9 to 10 ms in place, at 1,000 and 3,000 items, and 38 ms against 16 ms at 10,000;
+  in the Icons view at 32 pt, 36 ms against 15 ms at 3,000, 29 ms against 18 ms at 10,000.
+  Drawing in place while grouped would save about 20 to 35 ms a change, a hitch of a few frames each time a folder shown grouped changes (at most four a second, as changes come together for 0.25 s): left, as that is a medium change to `ContentPaneController` for a hitch the ungrouped path has a smaller one of too.
   Groups need their headers moved with the items, and the List's rows aren't its entries there.
 
 ## Small things left as they are
