@@ -458,6 +458,26 @@ private func gatheredPasteEnded(lockedMoved: Bool) -> WriteOperationEvent {
         await fixture.coordinator.shutDown(maxWaitMs: 1_000)
     }
 
+    // A Move to Trash whose window closed while it was being checked: nothing listens for its end, which would never
+    // come, so nothing keeps the window's session.
+    @Test func aTrashWhoseWindowClosedAsItWasCheckedKeepsNothingOfTheWindow() async throws {
+        let folder = try TemporaryDirectory()
+        defer { folder.remove() }
+        let file = DiskPath(folder.path).appending("a.txt")
+        #expect(FileManager.default.createFile(atPath: file.string, contents: Data()))
+        weak var weakSession: ExplorerWriteSession?
+        do {
+            let fixture = Fixture(fileSystem: HeldMkdir(refusesTrash: true))
+            weakSession = fixture.session
+            fixture.host.isClosed = true
+            fixture.coordinator.windowClosed(fixture.session)
+            fixture.session.windowClosed()
+            _ = await fixture.actions.trash([file])
+            await fixture.coordinator.shutDown(maxWaitMs: 1_000)
+        }
+        #expect(weakSession == nil)
+    }
+
     // What stops listening as the window closes is let go then: a listener that holds the session and the tab (Delete
     // Immediately offered after a Trash) no longer keeps them for as long as the app runs.
     @Test func aListenerThatStopsAsTheWindowClosesIsLetGo() {
@@ -909,16 +929,19 @@ private func gatheredPasteEnded(lockedMoved: Bool) -> WriteOperationEvent {
     }
 }
 
-/// The disk, but making a folder (and with `holdsStat`, looking at an item through its links) waits until let go.
+/// The disk, but making a folder (and with `holdsStat`, looking at an item through its links) waits until let go; with
+/// `refusesTrash`, nothing goes to the Trash.
 private final class HeldMkdir: UndoFileSystem, @unchecked Sendable {
     private let disk = NativeWriteFileSystem()
     private let gate = DispatchSemaphore(value: 0)
     private let lock = NSLock()
     private var held = false
     private let holdsStat: Bool
+    private let refusesTrash: Bool
 
-    init(holdsStat: Bool = false) {
+    init(holdsStat: Bool = false, refusesTrash: Bool = false) {
         self.holdsStat = holdsStat
+        self.refusesTrash = refusesTrash
     }
 
     var isHeld: Bool { lock.withLock { held } }
@@ -963,7 +986,10 @@ private final class HeldMkdir: UndoFileSystem, @unchecked Sendable {
     func setExtendedAttribute(_ path: DiskPath, _ name: String, _ value: Data) throws {
         try disk.setExtendedAttribute(path, name, value)
     }
-    func trash(_ path: DiskPath) throws -> DiskPath? { try disk.trash(path) }
+    func trash(_ path: DiskPath) throws -> DiskPath? {
+        if refusesTrash { throw CocoaError(.fileWriteNoPermission) }
+        return try disk.trash(path)
+    }
     func canModifyFolder(_ path: DiskPath) throws { try disk.canModifyFolder(path) }
     func flushToDisk(_ path: DiskPath, wholeDisk: Bool) throws { try disk.flushToDisk(path, wholeDisk: wholeDisk) }
     func assertItemsCanLeave(_ folder: DiskPath) throws { try disk.assertItemsCanLeave(folder) }

@@ -724,6 +724,9 @@ final class WindowWriteActions {
     /// Once the Trash ends in the tab it started from: what couldn't go because its disk has no Trash is offered for
     /// deleting immediately, instead of a failure that leaves no way to delete it.
     private func offerDeleteWhenNoTrash(_ operationId: String) {
+        // A window that closed while the Trash was being checked has said `.closed` already: a listener added now would
+        // never hear an end, and would hold the window's session and tab for as long as the app runs.
+        guard !session.isClosed else { return }
         final class Once {
             var token: ExplorerWindowObservation?
         }
