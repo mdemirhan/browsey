@@ -888,6 +888,14 @@ final class BrowserPane {
         }
     }
 
+    #if DEBUG
+        /// Marks a folder change applied in the stalls log (`StallLog`), so a measured run times each one, however short
+        /// the turn that applied it: a block under `StallLog.shortestMs` is written no other way. A test hears it.
+        static var markChangeApplied: @MainActor (_ fields: [String: any Sendable]) -> Void = {
+            StallLog.mark("changed", $0)
+        }
+    #endif
+
     /// A folder read again in place: the selection, scroll and details stay; the error clears when the answer arrives.
     private func quietRead(_ changedPaths: [DiskPath]?) async {
         let path = folderPath
@@ -920,6 +928,11 @@ final class BrowserPane {
                 selecting: nil,
                 keepingScroll: true, changedPaths: changedPaths,
                 reads: snapshot.reads)
+            #if DEBUG
+                var fields: [String: any Sendable] = ["folder": path.name, "items": snapshot.entries.count]
+                if let changedPaths { fields["named"] = changedPaths.count }
+                Self.markChangeApplied(fields)
+            #endif
             if clearsPendingReconciliation {
                 pendingWatchReconciliation = nil
                 reconciliationPreservedReadError = nil

@@ -7,7 +7,7 @@ Read it for speed work only; [README.md](README.md) says how to run a scenario, 
 
 `scripts/stalls.sh` launches into large folders, goes in, back in, Back, Forward and filters them, and lists the main
 thread's blocks against a run made before (its header says how). Its runs set `BROWSEY_STALLS_LOG`, which makes the
-app write each block of 8 ms or more and a few moments (a step begun, a list drawn whole, the previews all in) to that
+app write each block of 8 ms or more and a few moments (a step begun, a list drawn whole, a change of the folder applied, the previews all in) to that
 file, and leave the front to whatever app has it. Two steps are for it: `{"step": "maximize"}` zooms the window as the
 green button does, and `{"step": "type", "text": "image", "queued": true}` puts the keys at the end of the app's queue at
 once, as keys typed faster than the app draws wait there.

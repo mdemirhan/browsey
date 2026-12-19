@@ -4,9 +4,9 @@ import Foundation
 
 /// Written as JSON lines to the file `BROWSEY_STALLS_LOG` names, in debug builds only: each turn of the main run loop
 /// that holds the thread 8 ms or more (`{"ev": "stall", "t": …, "ms": …}`), and the moments marked (`mark`): a step of a
-/// scenario begun, a folder drawn, the previews all in. Times are in milliseconds since the process started, so a launch
-/// counts from before the app's own code runs. Without the variable nothing is watched or written; a release build has
-/// none of it.
+/// scenario begun, a folder drawn, a change of the folder on screen applied, the previews all in. Times are in
+/// milliseconds since the process started, so a launch counts from before the app's own code runs. Without the variable
+/// nothing is watched or written; a release build has none of it.
 public enum StallLog {
     /// A block of the main thread that is written: one frame at 120 Hz is 8.3 ms.
     public static let shortestMs = 8.0

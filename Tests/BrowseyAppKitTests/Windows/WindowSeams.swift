@@ -83,12 +83,21 @@ enum WindowSeams {
         seam({ NSApp?.mainMenu }, { NSApp?.mainMenu = $0 }),
     ]
 
+    /// The seams a debug build has alone.
+    #if DEBUG
+        private static let debugSeams: [@MainActor () -> PutBack] = [
+            seam({ BrowserPane.markChangeApplied }, { BrowserPane.markChangeApplied = $0 })
+        ]
+    #else
+        private static let debugSeams: [@MainActor () -> PutBack] = []
+    #endif
+
     private static var saved: [Int: [PutBack]] = [:]
     private static var next = 0
 
     static func save() -> Int {
         next += 1
-        saved[next] = seams.map { $0() }
+        saved[next] = (seams + debugSeams).map { $0() }
         return next
     }
 
