@@ -148,7 +148,12 @@ final class ViewerPDFView: PDFView {
     private func fitToWidth() {
         guard fit == .width, document != nil else { return }
         let scale = widthFitScale
-        guard scale > 0, abs(scaleFactor - scale) > 0.0005 else { return }
+        guard scale > 0 else { return }
+        // Already at it (PDFKit's own first scale may be): taken as this view's, so a pinch from it is told apart.
+        guard abs(scaleFactor - scale) > 0.0005 else {
+            scaleSet = scaleFactor
+            return
+        }
         set(scale)
     }
 

@@ -120,6 +120,20 @@ import Testing
         try fitsAcross(view)
     }
 
+    // A width that needs no new scale (PDFKit's own first one fits it already) still tells a pinch from it.
+    @Test func aPinchLeavesTheWidthWhenFittingItChangedNothing() throws {
+        let view = ViewerPDFView(frame: NSRect(x: 0, y: 0, width: 700, height: 500))
+        let window = window(view, view.frame.size)
+        defer { window.close() }
+        view.document = try document(8)
+        ScrollerStyles.settle(view)
+        view.scaleFactor = view.widthFitScale
+        view.fitWidth()
+        #expect(view.fitsWidth)
+        view.scaleFactor = 1.7
+        #expect(!view.fitsWidth)
+    }
+
     // A scale this view didn't set, as a pinch sets it, is kept: the pane's width no longer holds it.
     @Test func aPinchLeavesTheWidth() throws {
         let view = ViewerPDFView(frame: NSRect(x: 0, y: 0, width: 700, height: 500))
