@@ -768,6 +768,8 @@ enum ExplorerListing {
         var fileKeys = NameKeys(order: order)
         var types = PackageTypes()
         for record in records {
+            // A name that can't be read can't be reached: chosen, it would name a folder that isn't there.
+            if record.nameIsUnreadable { continue }
             if !includeHidden && isHidden(record) { continue }
             if trash?.isAlwaysHidden(record.name, in: query.basePath) == true { continue }
             if let typed, !typed.isPrefix(of: record.name) { continue }

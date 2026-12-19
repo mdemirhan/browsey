@@ -474,6 +474,22 @@ struct ExplorerServiceTests {
         #expect(response.suggestions.map(\.path.string) == ["/Users/demo/Documents", "/Users/demo/Downloads"])
     }
 
+    // A folder whose name isn't valid UTF-8 is listed with U+FFFD and can't be reached: it is never suggested, as
+    // choosing it would name a folder that isn't there.
+    @Test func suggestsNoFolderWhoseNameCantBeRead() async throws {
+        let fake = FakeFileSystem()
+        fake.directory = { _ in
+            [
+                fakeDirent("Docs", directory: true),
+                DirectoryRecord(name: "D\u{FFFD}cs", type: .directory, nameIsUnreadable: true),
+            ]
+        }
+        fake.statHandler = { path in fakeStats(directory: true, file: false, size: 0) }
+        fake.lstatHandler = { _ in fakeStats(directory: true, file: false, size: 0) }
+        let response = try await service(fake).pathSuggestions(inputPath: "/Users/demo/D")
+        #expect(response.suggestions.map(\.name) == ["Docs"])
+    }
+
     @Test func suggestsFilesAndPackagesAfterFoldersOnlyWhenIncludeFilesIsSet() async throws {
         let fake = FakeFileSystem()
         fake.directory = { _ in
