@@ -142,8 +142,11 @@ extension ExplorerWindowlessTests {
             #expect(!tab.loaded)
             #expect(tab.panels.propertiesOpen)
             #expect(info.auto.paths.isEmpty)
+            // Nor does its panel ask about the folder.
+            #expect(info.propertiesLoad.requests == 0)
             tab.ensureLoaded()
             #expect(await waitUntil { info.auto.paths == [folder(harness)].map(DiskPath.init) })
+            #expect(info.propertiesLoad.requests > 0)
             tab.window?.close()
             await harness.close()
         }

@@ -616,7 +616,9 @@ final class InfoController {
         // (`WindowFolderSizes.measureByItself`), for the selection's sum as for the item's size. With Always, also
         // with the panel closed.
         updateAutoSize(host.preferences)
-        guard panelOpen else {
+        // A tab not yet shown (restored at launch, or merged in, waiting unread) asks the disk nothing either: coming
+        // to the front reads its folder and updates the panel.
+        guard panelOpen, host.loaded else {
             // It doesn't show: nothing is described or asked for. Opening it updates it (`.panels`).
             propertiesRead.stop()
             tagsLoad.stop()

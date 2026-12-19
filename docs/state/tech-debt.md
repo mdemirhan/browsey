@@ -82,9 +82,6 @@ Measured on 2026-12-16; the work for each is planned in [plans/maintainability.m
 
 ## Faults found in the code that people don't see
 
-- **A tab added unread with the Info panel open asks for its item.**
-  Merge All Windows and the tabs brought back at launch wait unread until they are shown;
-  with the Info panel open, each still asks the disk for its folder's details as it is added.
 - **A state file that can't be written as JSON** logs the failure again at every later save (`AppStateStore`).
 - **Each key press in the sidebar builds the tree's rows again** (`SidebarModel.keyContext`).
 - **In the code**: `Metrics` has members only its tests read;
