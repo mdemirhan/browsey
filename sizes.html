@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sizes and information · Browsey Help</title>
+  <meta name="description" content="Measure a folder and every folder inside it in one pass, see where the space went, and read everything a file can tell you in the Info panel.">
+  <meta name="color-scheme" content="light dark">
+  <script>try { var theme = localStorage.getItem("theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch (error) {}</script>
+  <link rel="canonical" href="https://browsey.app/sizes.html">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Sizes and information · Browsey Help">
+  <meta property="og:description" content="Measure a folder and every folder inside it in one pass, see where the space went, and read everything a file can tell you in the Info panel.">
+  <meta property="og:url" content="https://browsey.app/sizes.html">
+  <meta property="og:image" content="https://browsey.app/img/two-panes.webp?v=7fe4cf4f0c">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css?v=d8aece6100">
+  <script src="site.js?v=d8aece6100" defer></script>
+</head>
+<body class="layout-guide">
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="./"><img src="icon.svg" alt="" width="28" height="28"><span>Browsey</span></a>
+      <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu">
+        <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+      <nav class="site-nav" id="site-nav" aria-label="Site">
+        <a href="./#guides" aria-current="page">Guides</a><a href="features.html">All Features</a><a href="whats-new.html">What's New</a>
+        <form class="search" role="search" hidden>
+          <input type="search" placeholder="Search the guide" aria-label="Search the guide" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
+          <div class="search-results" id="search-results" role="listbox" hidden></div>
+        </form>
+        <div class="theme-switch" role="group" aria-label="Appearance" hidden><button type="button" data-theme-choice="auto" aria-pressed="false" aria-label="Auto: as your Mac is set" title="Auto: as your Mac is set"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="10" rx="1.5"/><path d="M7 16.5h6M10 13.5v3"/></svg></button><button type="button" data-theme-choice="light" aria-pressed="false" aria-label="Light" title="Light"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.5"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M4.3 15.7l1.4-1.4M14.3 5.7l1.4-1.4"/></svg></button><button type="button" data-theme-choice="dark" aria-pressed="false" aria-label="Dark" title="Dark"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 12.5A6.5 6.5 0 0 1 7.5 4a6.5 6.5 0 1 0 8.5 8.5z"/></svg></button></div>
+        <a class="download" href="https://github.com/mdemirhan/browsey/releases/latest/download/Browsey-arm64.dmg">Download</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="content">
+    <div class="page-head">
+      <h1>Sizes and information</h1>
+      <p class="lead">Measure a folder and every folder inside it in one pass, see where the space went, and read everything a file can tell you in the Info panel.</p>
+    </div>
+    <div class="page-body">
+      <nav class="sidebar" aria-label="Guides"><button class="sidebar-toggle" type="button" aria-expanded="false">All guides</button><ul class="guide-list"><li><a href="getting-started.html">Getting Started</a></li><li><a href="finding-files.html">Finding Files</a></li><li><a href="sidebar.html">Sidebar & Tree</a></li><li><a href="copy-and-move.html">Copying & Moving</a></li><li><a href="tabs.html">Tabs & Panes</a></li><li><a href="views.html">Views</a></li><li><a href="photos.html">Photos</a></li><li><a href="culling.html">Culling a Shoot</a></li><li><a href="reading.html">Reading Files</a></li><li><a href="renaming.html">Rename & Convert</a></li><li class="current"><a href="sizes.html" aria-current="page">Sizes & Info</a><ul class="toc"><li><a href="#folder-sizes">Folder sizes</a></li><li><a href="#sizes">Sizes</a></li><li><a href="#the-info-panel">The Info panel</a></li><li><a href="#permissions-locked-and-hidden">Permissions, locked and hidden</a></li></ul></li><li><a href="keys.html">Keys & Settings</a></li><li><a href="features.html">All Features</a></li><li><a href="whats-new.html">What's New</a></li></ul></nav>
+      <article class="prose">
+        <h2 id="folder-sizes">Folder sizes</h2>
+<p>Browsey measures folders when you ask, so large folders open at once. File ▸ Calculate Size, or <em>Calculate size</em> in the status bar, measures the folder and every folder inside it in a single pass.</p>
+<figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/folder-sizes.webp?v=4457c12bb0" alt="A project folder in List view sorted by size, each row with a bar for its share of the size, and the Info panel open on the right" width="900" height="530" loading="lazy" decoding="async"><img class="look-dark" src="img/folder-sizes-dark.webp?v=08dd5ef9fd" alt="A project folder in List view sorted by size, each row with a bar for its share of the size, and the Info panel open on the right" width="900" height="530" loading="lazy" decoding="async"></button><figcaption>Sorted by Size, each row draws a bar for its share, so the heavy folders stand out.</figcaption></figure>
+<ul>
+  <li><strong>Sort by Size</strong> in List view, and each row draws a bar for its share.</li>
+  <li><strong>Measured sizes are kept</strong>, and a refresh button beside a size measures it again.</li>
+  <li><strong>With the Info panel open</strong>, a folder you select inside your home folder is measured automatically. With nothing selected, the folder you're in is. It uses the sizes already measured inside it, so it comes back quickly after you change something, and the size it had before stays shown until then.</li>
+  <li><strong>Always</strong>, in Settings → General ▸ Calculate folder sizes automatically, measures the same folders with the Info panel closed too. It is <strong>With Info Panel</strong> at first. Open your home folder, and every folder in it gets its size in the Size column. Never turns automatic sizes off.</li>
+  <li><strong>Deleting, renaming, or making a new folder or file</strong> in Browsey updates the sizes already measured, so they stay shown with nothing measured again.</li>
+  <li><strong>Calculate Size and the refresh button</strong> always measure everything again, including changes made by other apps.</li>
+  <li><strong>Available space</strong> shows in the status bar when you select a disk, or at a disk's top folder. Turn on <strong>Show available space in every folder</strong> in Settings → General (off at first) to see it everywhere.</li>
+</ul>
+<aside class="tip"><p><strong>Watch what's running.</strong> A ring in the toolbar fills while files are copied, moved, deleted or measured. Click it to see every task, and stop any of them.</p></aside>
+
+<h2 id="sizes">Sizes</h2>
+<p>Click Sizes in the toolbar, or press <kbd>⇧⌘S</kbd>, to see how large every file and folder is without leaving the view you are in. Do the same again to hide the sizes, or click the ✕ on the bar along the bottom.</p>
+<ul>
+  <li><strong>Each item shows its size</strong> and fills with color by its share of the largest item shown: gray under 2%, then amber to dark red. On a dark window, the largest is the brightest. Filter the list, and what is left is compared again.</li>
+  <li><strong>The bar along the bottom</strong> shows the whole folder, the largest item first, and says how much of it is hidden files. Select one item or several to see how much of the folder they take. Click a piece to select its item.</li>
+  <li><strong>Folders not measured yet</strong> say Calculating… and get their sizes one by one. As a larger folder's size arrives, the other colors change to match.</li>
+  <li><strong>Every folder you open is measured</strong> while Sizes is on, on external disks too. The top folder of an external or network disk is measured when you click Calculate Size in the bar.</li>
+  <li><strong>In List view</strong>, the sizes are in the Size column, which shows while Sizes is on even if you had hidden it.</li>
+  <li><strong>Each pane has its own</strong>, and keeps it when you quit.</li>
+</ul>
+
+<h2 id="the-info-panel">The Info panel</h2>
+<p><kbd>⌘I</kbd>, or File ▸ Get Info, shows the Info panel beside the files, or in a window of its own.</p>
+<figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img src="img/dark-mode.webp?v=f67ae669ed" alt="Photos in Preview Rows in Dark Mode with the Info panel open, showing the selected photo's dates, dimensions, camera, lens, focal length and exposure" width="900" height="621" loading="lazy" decoding="async"></button><figcaption>A photo's dates, camera, lens and exposure, in Dark Mode.</figcaption></figure>
+<table class="wrap">
+  <thead><tr><th>For</th><th>It shows</th></tr></thead>
+  <tbody>
+    <tr><td>Every item</td><td>Kind, size, where it is, tags, dates, permissions, and the site it was downloaded from</td></tr>
+    <tr><td>Photos</td><td>Dimensions, camera, lens, exposure, place, and ratings and keywords. <em>All Metadata…</em> lists every field</td></tr>
+    <tr><td>Other files</td><td>A movie's length, a PDF's pages, an app's version, and where an alias points</td></tr>
+    <tr><td>Several items</td><td>A summary</td></tr>
+  </tbody>
+</table>
+<p>Right-click any value and choose Copy to copy it whole.</p>
+
+<h2 id="permissions-locked-and-hidden">Permissions, locked and hidden</h2>
+<p>Click <em>Edit…</em> beside Sharing &amp; Permissions in the Info panel to change who can read and write, and whether items are Locked or Hidden, for one item or many. <kbd>⌘Z</kbd> undoes the change.</p>
+
+        <a class="next-page" href="keys.html"><span>Next</span>Keys & Settings →</a>
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <p><img src="icon.svg" alt="" width="20" height="20"> Browsey is a fast, native file browser and professional photo viewer for macOS 26 and Apple silicon. Free to use, all rights reserved.</p>
+      <ul>
+        <li><a href="https://github.com/mdemirhan/browsey/releases/latest/download/Browsey-arm64.dmg">Download</a></li>
+        <li><a href="https://github.com/mdemirhan/browsey/issues">Report an issue</a></li>
+        <li><a href="https://github.com/mdemirhan/browsey/blob/main/docs/privacy.md">Privacy</a></li>
+        <li><a href="https://github.com/mdemirhan/browsey/blob/main/LICENSE">License</a></li>
+      </ul>
+    </div>
+  </footer>
+
+  <dialog class="lightbox" aria-label="Screenshot">
+    <form method="dialog"><button class="lightbox-close" aria-label="Close">×</button></form>
+    <img alt="">
+    <p class="lightbox-caption"></p>
+  </dialog>
+</body>
+</html>
