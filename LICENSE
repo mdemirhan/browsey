@@ -1,0 +1,52 @@
+Browsey License
+
+Copyright (c) 2026 Mustafa Demirhan. All rights reserved.
+
+These terms cover the Browsey app and the files that come with it ("Browsey").
+By using Browsey you agree to them.
+
+1. What you may do
+
+   You may download, install and use Browsey free of charge, on as many Macs as
+   you like, for personal use and for work. An organization may install it on
+   the Macs it manages.
+
+2. What you may not do
+
+   - Sell, rent, lease or sublicense Browsey, or charge for access to it.
+   - Change Browsey, or make another app from it or from any part of it.
+   - Give out copies of Browsey, or offer it for download anywhere else. Share a
+     link to https://browsey.app/ instead. Tools that download it from its
+     official releases, such as Homebrew, are fine.
+   - Take it apart to get at its source code.
+   - Remove or change its copyright and license notices.
+
+   None of this limits what the law lets you do whatever these terms say.
+
+3. What stays with the author
+
+   You get permission to use Browsey, not ownership of it. Every right not given
+   here is reserved, including the rights to its name and its icon.
+
+4. Other people's work
+
+   Browsey includes software by others, under their own licenses. Those are in
+   THIRD-PARTY-NOTICES.txt, and nothing here limits what they allow.
+
+5. Earlier versions
+
+   Browsey 3.6.6 and earlier were released under the MIT License
+   (https://opensource.org/license/mit), and stay under it. A later version may
+   come with different terms, which won't change those of a version you have.
+
+6. If you break these terms
+
+   Your permission to use Browsey ends, and you must delete your copies.
+
+7. No warranty
+
+   BROWSEY IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+   INCLUDING THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE
+   AND NONINFRINGEMENT. AS FAR AS THE LAW ALLOWS, THE AUTHOR IS NOT LIABLE FOR
+   ANY CLAIM, DAMAGES OR OTHER LIABILITY, INCLUDING LOST DATA, ARISING FROM
+   BROWSEY OR ITS USE.

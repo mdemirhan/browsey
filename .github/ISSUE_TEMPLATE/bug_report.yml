@@ -1,0 +1,35 @@
+name: Report a bug
+description: Something in Browsey doesn't work, or works differently from what it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting this. If it's already in the [open issues](https://github.com/mdemirhan/browsey/issues), please add to that one.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: |
+        What you did, what you saw, and what you expected instead.
+        Steps to make it happen again help most. Say whether it happens every time.
+        Drag in screenshots or a recording if they help.
+        Browsey's log is `~/Library/Application Support/app.browsey.mac/logs/app.log`. It has the names of your files, so paste only the lines from around the problem.
+      placeholder: |
+        I selected 200 pictures in Preview Grid, pressed ⌘C, then ⌥⌘V in another folder.
+        Browsey moved 199 of them and showed no message. It happens every time.
+    validations:
+      required: true
+
+  - type: textarea
+    id: version
+    attributes:
+      label: Browsey and macOS version
+      description: Choose Browsey ▸ About Browsey, click Copy Details, and paste here.
+      placeholder: |
+        Browsey 3.2.1 (df11088)
+        macOS 26.1, Apple silicon
+      render: text
+    validations:
+      required: true
