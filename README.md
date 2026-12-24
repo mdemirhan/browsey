@@ -100,7 +100,7 @@
     <td width="33%" valign="top">
       <a href="https://browsey.app/sizes.html"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/folder-sizes-dark.webp"><img src="docs/screenshots/folder-sizes.webp" alt="Sizes and information"></picture></a><br>
       <a href="https://browsey.app/sizes.html"><strong>Sizes and information</strong></a><br>
-      Measure folders, see where the space went, and read everything a file can tell you.
+      See what takes up the space without changing your view, measure folders, and read everything a file can tell you.
     </td>
     <td width="33%" valign="top">
       <a href="https://browsey.app/keys.html"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/command-palette-dark.webp"><img src="docs/screenshots/command-palette.webp" alt="Keys and settings"></picture></a><br>
