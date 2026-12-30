@@ -4,18 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tabs, panes and windows · Browsey Help</title>
-  <meta name="description" content="Tabs that keep everything as you left it, two panes in any tab, and layouts you save once and bring back with a key.">
+  <meta name="description" content="Work in several folders at once, and save the layouts you use often.">
   <meta name="color-scheme" content="light dark">
   <script>try { var theme = localStorage.getItem("theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch (error) {}</script>
   <link rel="canonical" href="https://browsey.app/tabs.html">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Tabs, panes and windows · Browsey Help">
-  <meta property="og:description" content="Tabs that keep everything as you left it, two panes in any tab, and layouts you save once and bring back with a key.">
+  <meta property="og:description" content="Work in several folders at once, and save the layouts you use often.">
   <meta property="og:url" content="https://browsey.app/tabs.html">
-  <meta property="og:image" content="https://browsey.app/img/two-panes.webp?v=7fe4cf4f0c">
+  <meta property="og:image" content="https://browsey.app/img/window.webp?v=7ae59a85b6">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=d8aece6100">
-  <script src="site.js?v=d8aece6100" defer></script>
+  <link rel="stylesheet" href="style.css?v=1d5d58be4b">
+  <script src="site.js?v=1d5d58be4b" defer></script>
 </head>
 <body class="layout-guide">
   <a class="skip" href="#content">Skip to content</a>
@@ -26,7 +26,7 @@
         <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
       </button>
       <nav class="site-nav" id="site-nav" aria-label="Site">
-        <a href="./#guides" aria-current="page">Guides</a><a href="features.html">All Features</a><a href="whats-new.html">What's New</a>
+        <a href="./#what-you-can-do">Common Tasks</a><a href="./#guide" aria-current="page">Guide</a><a href="whats-new.html">What's New</a>
         <form class="search" role="search" hidden>
           <input type="search" placeholder="Search the guide" aria-label="Search the guide" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
           <div class="search-results" id="search-results" role="listbox" hidden></div>
@@ -40,54 +40,67 @@
   <main id="content">
     <div class="page-head">
       <h1>Tabs, panes and windows</h1>
-      <p class="lead">Tabs that keep everything as you left it, two panes in any tab, and layouts you save once and bring back with a key.</p>
+      <p class="lead">Work in several folders at once, and save the layouts you use often.</p>
     </div>
     <div class="page-body">
-      <nav class="sidebar" aria-label="Guides"><button class="sidebar-toggle" type="button" aria-expanded="false">All guides</button><ul class="guide-list"><li><a href="getting-started.html">Getting Started</a></li><li><a href="finding-files.html">Finding Files</a></li><li><a href="sidebar.html">Sidebar & Tree</a></li><li><a href="copy-and-move.html">Copying & Moving</a></li><li class="current"><a href="tabs.html" aria-current="page">Tabs & Panes</a><ul class="toc"><li><a href="#tabs">Tabs</a></li><li><a href="#two-panes">Two panes</a></li><li><a href="#save-a-layout-bring-it-back-with-a-key">Save a layout, bring it back with a key</a></li></ul></li><li><a href="views.html">Views</a></li><li><a href="photos.html">Photos</a></li><li><a href="culling.html">Culling a Shoot</a></li><li><a href="reading.html">Reading Files</a></li><li><a href="renaming.html">Rename & Convert</a></li><li><a href="sizes.html">Sizes & Info</a></li><li><a href="keys.html">Keys & Settings</a></li><li><a href="features.html">All Features</a></li><li><a href="whats-new.html">What's New</a></li></ul></nav>
+      <nav class="sidebar" aria-label="Guides"><button class="sidebar-toggle" type="button" aria-expanded="false">All guides</button><div class="guide-groups"><p class="guide-group">Common tasks</p><ul class="guide-list"><li><a href="preview.html">Instead of Preview</a></li><li><a href="tidy.html">Free Up Space</a></li><li><a href="compare.html">Compare Folders</a></li><li><a href="collect.html">Collect Files</a></li><li><a href="culling.html">Pick the Best Photos</a></li><li><a href="code.html">Read & Edit Code</a></li></ul><p class="guide-group">Basics</p><ul class="guide-list"><li><a href="getting-started.html">Getting Started</a></li><li><a href="switching.html">From Finder or Windows</a></li><li><a href="sidebar.html">Sidebar & Folder Tree</a></li><li class="current"><a href="tabs.html" aria-current="page">Tabs, Panes & Windows</a><ul class="toc"><li><a href="#tabs">Tabs</a></li><li><a href="#two-panes">Two panes</a></li><li><a href="#compare-panes">Compare Panes</a></li><li><a href="#save-a-layout-bring-it-back-with-a-key">Save a layout</a></li></ul></li><li><a href="views.html">Views</a></li><li><a href="keys.html">Shortcuts & Settings</a></li></ul><p class="guide-group">Working with files</p><ul class="guide-list"><li><a href="finding-files.html">Finding Files</a></li><li><a href="copy-and-move.html">Copying, Moving & Deleting</a></li><li><a href="safety.html">Protecting Your Files</a></li><li><a href="new-files.html">New Files & Folders</a></li><li><a href="renaming.html">Renaming</a></li><li><a href="archives.html">Zip Files & Archives</a></li><li><a href="sizes.html">File & Folder Sizes</a></li><li><a href="info.html">File Info & Tags</a></li><li><a href="clouds.html">Cloud Drives</a></li></ul><p class="guide-group">Photos and documents</p><ul class="guide-list"><li><a href="viewer.html">The Viewer</a></li><li><a href="photos.html">Photos & RAWs</a></li><li><a href="reading.html">Documents, Code & Media</a></li><li><a href="convert.html">Converting Images</a></li></ul><p class="guide-group">Releases</p><ul class="guide-list"><li><a href="whats-new.html">What's New</a></li></ul></div></nav>
       <article class="prose">
         <h2 id="tabs">Tabs</h2>
-<p><kbd>⌘T</kbd> opens a tab on the folder you're in, in the same view, and <kbd>⌘N</kbd> opens a window the same way. Each tab keeps its own folder, history, view and search, so a tab you come back to is exactly as you left it.</p>
-<p>To open new tabs and windows in your home folder, or in a folder you choose, set <em>New windows and tabs open in</em> in Settings → General to Home or Other….</p>
-<figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/icon-view-tabs.webp?v=66ae740bf7" alt="A window with three tabs, a folder of photos in Icons view with ten photos selected" width="900" height="576" loading="lazy" decoding="async"><img class="look-dark" src="img/icon-view-tabs-dark.webp?v=ce4395efd7" alt="A window with three tabs, a folder of photos in Icons view with ten photos selected" width="900" height="576" loading="lazy" decoding="async"></button><figcaption>Three tabs, each with its own folder and view.</figcaption></figure>
+<figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/tabs-files.webp?v=82647947fd" alt="A window with three tabs, the first with the files of a kitchen renovation in List view, and folders folded in the tree" width="1000" height="686" loading="lazy" decoding="async"><img class="look-dark" src="img/tabs-files-dark.webp?v=7274e29f6b" alt="A window with three tabs, the first with the files of a kitchen renovation in List view, and folders folded in the tree" width="1000" height="686" loading="lazy" decoding="async"></button><figcaption>Keep several folders open in one window.</figcaption></figure>
 <table>
   <thead><tr><th>Keys</th><th>What they do</th></tr></thead>
   <tbody>
-    <tr><td><kbd>⌘T</kbd></td><td>New tab</td></tr>
+    <tr><td><kbd>⌘T</kbd></td><td>Open a new tab</td></tr>
     <tr><td><kbd>⌃⌘↓</kbd></td><td>Open the selected folder in a new tab</td></tr>
-    <tr><td><kbd>⌃Tab</kbd> <kbd>⌃⇧Tab</kbd></td><td>Next and previous tab</td></tr>
-    <tr><td><kbd>⇧⌘T</kbd></td><td>Reopen the tab you closed</td></tr>
-    <tr><td><kbd>⌘W</kbd></td><td>Close the active pane, or the tab when it has one pane</td></tr>
-    <tr><td><kbd>⌥⌘W</kbd></td><td>Close the tab, both panes included</td></tr>
+    <tr><td><kbd>⌃Tab</kbd> <kbd>⌃⇧Tab</kbd></td><td>Go to the next or previous tab</td></tr>
+    <tr><td><kbd>⇧⌘T</kbd></td><td>Reopen the last tab you closed</td></tr>
+    <tr><td><kbd>⌘W</kbd></td><td>Close the pane, or the tab if it has one pane</td></tr>
+    <tr><td><kbd>⌥⌘W</kbd></td><td>Close the tab with both panes</td></tr>
+    <tr><td><kbd>⌘N</kbd></td><td>Open a new window</td></tr>
   </tbody>
 </table>
-<p>When you close a tab you just opened, before switching to another tab, the tab you opened it from comes back to the front. Otherwise the tab to the right of the closed one comes to the front.</p>
-<p>The Window menu can move a tab to a new window, or merge all windows into one.</p>
-
-<h2 id="two-panes">Two panes</h2>
-<p><kbd>⌘\</kbd> splits the tab into two panes, each with its own folder, history and view. It's the quickest way to work between two folders: <a href="copy-and-move.html#between-two-panes">copy with ⌃⌥C (or F5) and move with ⌃⌥M (or F6)</a>.</p>
-<figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/two-panes.webp?v=7fe4cf4f0c" alt="Two panes side by side: photos in List view on the left, the Portfolio folder in Preview Rows on the right" width="900" height="566" loading="lazy" decoding="async"><img class="look-dark" src="img/two-panes-dark.webp?v=dd543a7b54" alt="Two panes side by side: photos in List view on the left, the Portfolio folder in Preview Rows on the right" width="900" height="566" loading="lazy" decoding="async"></button><figcaption>The left pane in List view, the right one in Preview Rows.</figcaption></figure>
 <ul>
-  <li><strong>The active pane</strong> has a thin line along its top. <kbd>Tab</kbd> moves between the folder tree and the two panes.</li>
-  <li><strong>Send across.</strong> <kbd>⌥⌘↓</kbd> opens the selected folder in the other pane, or shows the selected file there in the Viewer, which then follows what you select. <a href="reading.html#follow">More on Follow</a>.</li>
-  <li><strong>Swap them</strong> with <kbd>⌘U</kbd>, open a copy of the active pane with View ▸ Panes ▸ Duplicate Pane, and close the active one with <kbd>⌘W</kbd>.</li>
+  <li><strong>Choose where new tabs open:</strong> go to Settings → General → New windows and tabs open in.</li>
+  <li><strong>Move a tab to a new window</strong>, or merge all windows, from the Window menu.</li>
+  <li><strong>Browsey reopens your tabs</strong> the next time you start it. You can turn this off in Settings → General.</li>
 </ul>
 
-<h2 id="save-a-layout-bring-it-back-with-a-key">Save a layout, bring it back with a key</h2>
-<p>Three kinds of saved view cover three jobs:</p>
-<table class="wrap">
-  <thead><tr><th>Saved view</th><th>Keeps</th><th>Use it for</th></tr></thead>
+<h2 id="two-panes">Two panes</h2>
+<p>Press <kbd>⌘\</kbd> to show two folders side by side. Press it again to go back to one.</p>
+<figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/panes-files.webp?v=7c7213b3c4" alt="Two panes in List view: an app's Swift files on the left and their tests on the right" width="1000" height="556" loading="lazy" decoding="async"><img class="look-dark" src="img/panes-files-dark.webp?v=734a6b4d0a" alt="Two panes in List view: an app's Swift files on the left and their tests on the right" width="1000" height="556" loading="lazy" decoding="async"></button><figcaption>Work in two folders without switching between windows.</figcaption></figure>
+<table>
+  <thead><tr><th>Keys</th><th>What they do</th></tr></thead>
   <tbody>
-    <tr><td><strong>Folder view</strong> <kbd>⌘J</kbd></td><td>How one folder looks</td><td>Your photos always in Preview Grid. See <a href="views.html#a-view-for-each-folder">Views and photos</a></td></tr>
-    <tr><td><strong>Tab view</strong> <kbd>⌥⌘1</kbd>–<kbd>⌥⌘5</kbd></td><td>A tab's layout: one or two panes and each pane's view, with or without their folders</td><td>A code review tab: the list on the left, the file following it on the right</td></tr>
-    <tr><td><strong>Window view</strong></td><td>A window of several tabs, each kept as it is or opened with a tab view</td><td>A whole project's workspace, opened in one step</td></tr>
+    <tr><td><kbd>Tab</kbd></td><td>Go to the other pane or the folder tree. A thin line at the top shows the active pane.</td></tr>
+    <tr><td><kbd>⌃⌥C</kbd> or <kbd>F5</kbd></td><td>Copy the selected files to the other pane</td></tr>
+    <tr><td><kbd>⌃⌥M</kbd> or <kbd>F6</kbd></td><td>Move the selected files to the other pane</td></tr>
+    <tr><td><kbd>⌥⌘↓</kbd></td><td>Open the selected folder or file in the other pane</td></tr>
+    <tr><td><kbd>⌘U</kbd></td><td>Swap the two panes</td></tr>
   </tbody>
 </table>
-<figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/tab-view.webp?v=70fa41ced6" alt="The Tab View Options sheet over a two-pane tab, saving a tab view named Code Review and choosing which view, order and options its left pane starts with" width="900" height="584" loading="lazy" decoding="async"><img class="look-dark" src="img/tab-view-dark.webp?v=788ea70659" alt="The Tab View Options sheet over a two-pane tab, saving a tab view named Code Review and choosing which view, order and options its left pane starts with" width="900" height="584" loading="lazy" decoding="async"></button><figcaption>Saving a tab view: tick what each pane keeps.</figcaption></figure>
-<p>Tab View Options shows one part at a time: the tab, then each pane's folder, view and search results. What is the same in every window, such as the background behind pictures and how RAW files show, isn't listed, as you set it once in Settings → Viewer. <a href="views.html#what-each-setting-applies-to">What each setting applies to</a></p>
-<p>Save and open tab views and window views from the Layout menu. Layout ▸ Manage Folder Views…, Manage Tab Views… and Manage Window Views… open the Views window, where you rename, edit or delete them. You can also run these three from the command palette, or give them keys in Settings → Shortcuts. Any tab view can be the one new tabs open with.</p>
-<figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/window-view.webp?v=5ec8b9f81f" alt="The Window View Options sheet over a window of three tabs, saving a window view named Lighthouse app with each tab kept as it is now" width="1000" height="649" loading="lazy" decoding="async"><img class="look-dark" src="img/window-view-dark.webp?v=0c92c97b87" alt="The Window View Options sheet over a window of three tabs, saving a window view named Lighthouse app with each tab kept as it is now" width="1000" height="649" loading="lazy" decoding="async"></button><figcaption>Saving a window view: choose what each tab opens with, and which one is in front.</figcaption></figure>
-<p>Save Window View keeps each tab as it is now: its panes, folders, views and filters, saved in the window view alone. A tab's menu can give it a tab view instead, or make it a plain new tab, and Edit… changes what a tab kept as it is keeps.</p>
-<aside class="tip"><p><strong>Pick up where you left off.</strong> Browsey reopens your windows, tabs and panes when it starts. To start with one window in your home folder, turn off <em>Reopen windows and tabs when Browsey starts</em> in Settings → General.</p></aside>
+<p>You can also hold <kbd>⌥</kbd> and click a folder in the folder tree to open it in the other pane.</p>
+
+<h2 id="compare-panes">Compare Panes</h2>
+<p>Press <kbd>⇧⌘\</kbd> to see what is different between the two folders. Files that are missing, newer, older or a different size have a colored mark. <a href="compare.html">Compare two folders</a></p>
+<figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/compare-on.webp?v=22e0fe55d8" alt="A folder called Workshop on the left and Workshop backup on the right with Compare Panes on, a colored mark beside each file that differs and the counts above each pane" width="1000" height="556" loading="lazy" decoding="async"><img class="look-dark" src="img/compare-on-dark.webp?v=8bdeb14fc8" alt="A folder called Workshop on the left and Workshop backup on the right with Compare Panes on, a colored mark beside each file that differs and the counts above each pane" width="1000" height="556" loading="lazy" decoding="async"></button><figcaption>Compare Panes marks the files that are different.</figcaption></figure>
+
+<h2 id="save-a-layout-bring-it-back-with-a-key">Save a layout</h2>
+<p>If you often use the same panes or tabs, save them and open them again with a key. You can save three things:</p>
+<table class="wrap">
+  <thead><tr><th>Save</th><th>What it includes</th><th>Example</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Folder view</strong></td><td>How one folder looks. <a href="views.html#a-view-for-each-folder">A view for each folder</a></td><td>Photos always open in Preview Grid</td></tr>
+    <tr><td><strong>Tab view</strong></td><td>One or two panes and their views, with or without their folders</td><td>A list on the left and the selected file on the right</td></tr>
+    <tr><td><strong>Window view</strong></td><td>All the tabs in a window</td><td>All the folders of a project</td></tr>
+  </tbody>
+</table>
+<ol class="steps">
+  <li><strong>Set up the tab or window</strong> Open the panes, folders and views you want.</li>
+  <li><strong>Save it</strong> Choose Layout ▸ Save Tab View or Save Window View. Enter a name, and check what to save. To save the folders of a tab view too, check Folder for each pane.</li>
+  <li><strong>Open it again</strong> Choose it in the Layout menu. For your first five tab views, press <kbd>⌥⌘1</kbd> to <kbd>⌥⌘5</kbd>.</li>
+</ol>
+<figure class="switcher"><div class="switcher-tabs" role="tablist" aria-label="Saving a layout"><button role="tab" type="button" id="switcher-12-tab-0" aria-controls="switcher-12-panel-0" aria-selected="true" tabindex="0">Tab view</button><button role="tab" type="button" id="switcher-12-tab-1" aria-controls="switcher-12-panel-1" aria-selected="false" tabindex="-1">Window view</button></div><div class="switcher-panels"><div role="tabpanel" id="switcher-12-panel-0" aria-labelledby="switcher-12-tab-0"><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/tab-view.webp?v=4f2e1c7b08" alt="The Tab View Options sheet over a two-pane tab, saving it as Code review with its two panes and the divider" width="1000" height="653" loading="lazy" decoding="async"><img class="look-dark" src="img/tab-view-dark.webp?v=6425fc61da" alt="The Tab View Options sheet over a two-pane tab, saving it as Code review with its two panes and the divider" width="1000" height="653" loading="lazy" decoding="async"></button><p class="switcher-caption">Save a tab view to get the same panes back later.</p></div><div role="tabpanel" id="switcher-12-panel-1" aria-labelledby="switcher-12-tab-1" hidden><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/window-view.webp?v=53459cb5ea" alt="The Window View Options sheet over a window of three tabs, saving it as Everyday" width="1000" height="653" loading="lazy" decoding="async"><img class="look-dark" src="img/window-view-dark.webp?v=6c3b4ce083" alt="The Window View Options sheet over a window of three tabs, saving it as Everyday" width="1000" height="653" loading="lazy" decoding="async"></button><p class="switcher-caption">Save a window view to open the same tabs again.</p></div></div></figure>
+<p>To rename, change or delete a layout, choose Manage Tab Views… or Manage Window Views… in the Layout menu.</p>
 
         <a class="next-page" href="views.html"><span>Next</span>Views →</a>
       </article>
@@ -96,7 +109,7 @@
 
   <footer class="site-footer">
     <div class="footer-inner">
-      <p><img src="icon.svg" alt="" width="20" height="20"> Browsey is a fast, native file browser and professional photo viewer for macOS 26 and Apple silicon. Free to use, all rights reserved.</p>
+      <p><img src="icon.svg" alt="" width="20" height="20"> Browsey is a fast file browser and photo viewer for macOS 26 and Apple silicon. Free to use, all rights reserved.</p>
       <ul>
         <li><a href="https://github.com/mdemirhan/browsey/releases/latest/download/Browsey-arm64.dmg">Download</a></li>
         <li><a href="https://github.com/mdemirhan/browsey/issues">Report an issue</a></li>

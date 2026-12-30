@@ -3,19 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Culling a shoot · Browsey Help</title>
-  <meta name="description" content="From a full card to the keepers, without leaving Browsey: a first pass with tag keys, focus and sharpness checked, bursts compared, the rejects in the Trash, the picks gathered and named by the date and camera they were taken with.">
+  <title>Pick the best photos from a shoot · Browsey Help</title>
+  <meta name="description" content="Compare similar photos and tag the best ones.">
   <meta name="color-scheme" content="light dark">
   <script>try { var theme = localStorage.getItem("theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch (error) {}</script>
   <link rel="canonical" href="https://browsey.app/culling.html">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Culling a shoot · Browsey Help">
-  <meta property="og:description" content="From a full card to the keepers, without leaving Browsey: a first pass with tag keys, focus and sharpness checked, bursts compared, the rejects in the Trash, the picks gathered and named by the date and camera they were taken with.">
+  <meta property="og:title" content="Pick the best photos from a shoot · Browsey Help">
+  <meta property="og:description" content="Compare similar photos and tag the best ones.">
   <meta property="og:url" content="https://browsey.app/culling.html">
-  <meta property="og:image" content="https://browsey.app/img/two-panes.webp?v=7fe4cf4f0c">
+  <meta property="og:image" content="https://browsey.app/img/window.webp?v=7ae59a85b6">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=d8aece6100">
-  <script src="site.js?v=d8aece6100" defer></script>
+  <link rel="stylesheet" href="style.css?v=1d5d58be4b">
+  <script src="site.js?v=1d5d58be4b" defer></script>
 </head>
 <body class="layout-guide">
   <a class="skip" href="#content">Skip to content</a>
@@ -26,7 +26,7 @@
         <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
       </button>
       <nav class="site-nav" id="site-nav" aria-label="Site">
-        <a href="./#guides" aria-current="page">Guides</a><a href="features.html">All Features</a><a href="whats-new.html">What's New</a>
+        <a href="./#what-you-can-do" aria-current="page">Common Tasks</a><a href="./#guide">Guide</a><a href="whats-new.html">What's New</a>
         <form class="search" role="search" hidden>
           <input type="search" placeholder="Search the guide" aria-label="Search the guide" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
           <div class="search-results" id="search-results" role="listbox" hidden></div>
@@ -39,71 +39,117 @@
 
   <main id="content">
     <div class="page-head">
-      <h1>Culling a shoot</h1>
-      <p class="lead">From a full card to the keepers, without leaving Browsey: a first pass with tag keys, focus and sharpness checked, bursts compared, the rejects in the Trash, the picks gathered and named by the date and camera they were taken with.</p>
+      <h1>Pick the best photos from a shoot</h1>
+      <p class="lead">Compare similar photos and tag the best ones.</p>
     </div>
     <div class="page-body">
-      <nav class="sidebar" aria-label="Guides"><button class="sidebar-toggle" type="button" aria-expanded="false">All guides</button><ul class="guide-list"><li><a href="getting-started.html">Getting Started</a></li><li><a href="finding-files.html">Finding Files</a></li><li><a href="sidebar.html">Sidebar & Tree</a></li><li><a href="copy-and-move.html">Copying & Moving</a></li><li><a href="tabs.html">Tabs & Panes</a></li><li><a href="views.html">Views</a></li><li><a href="photos.html">Photos</a></li><li class="current"><a href="culling.html" aria-current="page">Culling a Shoot</a><ul class="toc"><li><a href="#1-open-the-shoot-in-the-viewer">1. Open the shoot in the Viewer</a></li><li><a href="#2-a-first-pass-with-tag-keys">2. A first pass with tag keys</a></li><li><a href="#3-check-focus-and-sharpness">3. Check focus and sharpness</a></li><li><a href="#4-compare-the-bursts">4. Compare the bursts</a></li><li><a href="#5-gather-the-keepers">5. Gather the keepers</a></li><li><a href="#6-name-the-keepers">6. Name the keepers</a></li></ul></li><li><a href="reading.html">Reading Files</a></li><li><a href="renaming.html">Rename & Convert</a></li><li><a href="sizes.html">Sizes & Info</a></li><li><a href="keys.html">Keys & Settings</a></li><li><a href="features.html">All Features</a></li><li><a href="whats-new.html">What's New</a></li></ul></nav>
+      <nav class="sidebar" aria-label="Guides"><button class="sidebar-toggle" type="button" aria-expanded="false">All guides</button><div class="guide-groups"><p class="guide-group">Common tasks</p><ul class="guide-list"><li><a href="preview.html">Instead of Preview</a></li><li><a href="tidy.html">Free Up Space</a></li><li><a href="compare.html">Compare Folders</a></li><li><a href="collect.html">Collect Files</a></li><li class="current"><a href="culling.html" aria-current="page">Pick the Best Photos</a><ul class="toc"><li><a href="#tags-or-ratings">Choose tags or ratings</a></li><li><a href="#other-settings-that-help">Other settings that help</a></li><li><a href="#1-copy-the-photos-from-the-card">1. Copy the photos from the card</a></li><li><a href="#2-tag-each-photo">2. Tag each photo</a></li><li><a href="#3-check-focus-and-exposure">3. Check focus and exposure</a></li><li><a href="#4-compare-similar-photos">4. Compare similar photos</a></li><li><a href="#5-show-only-your-best-photos">5. Show only your best photos</a></li><li><a href="#6-rename-them">6. Rename them</a></li><li><a href="#ratings">Rate RAWs with flags, stars and colors</a></li><li><a href="#with-lightroom-and-capture-one">With Lightroom and Capture One</a></li></ul></li><li><a href="code.html">Read & Edit Code</a></li></ul><p class="guide-group">Basics</p><ul class="guide-list"><li><a href="getting-started.html">Getting Started</a></li><li><a href="switching.html">From Finder or Windows</a></li><li><a href="sidebar.html">Sidebar & Folder Tree</a></li><li><a href="tabs.html">Tabs, Panes & Windows</a></li><li><a href="views.html">Views</a></li><li><a href="keys.html">Shortcuts & Settings</a></li></ul><p class="guide-group">Working with files</p><ul class="guide-list"><li><a href="finding-files.html">Finding Files</a></li><li><a href="copy-and-move.html">Copying, Moving & Deleting</a></li><li><a href="safety.html">Protecting Your Files</a></li><li><a href="new-files.html">New Files & Folders</a></li><li><a href="renaming.html">Renaming</a></li><li><a href="archives.html">Zip Files & Archives</a></li><li><a href="sizes.html">File & Folder Sizes</a></li><li><a href="info.html">File Info & Tags</a></li><li><a href="clouds.html">Cloud Drives</a></li></ul><p class="guide-group">Photos and documents</p><ul class="guide-list"><li><a href="viewer.html">The Viewer</a></li><li><a href="photos.html">Photos & RAWs</a></li><li><a href="reading.html">Documents, Code & Media</a></li><li><a href="convert.html">Converting Images</a></li></ul><p class="guide-group">Releases</p><ul class="guide-list"><li><a href="whats-new.html">What's New</a></li></ul></div></nav>
       <article class="prose">
-        <p>A day's shoot comes down to the handful worth keeping. Browsey reads your photos and RAW files where they are and leaves them as they are: nothing is imported into a catalog. Each step links to the part of the guide that says more.</p>
+        <p>Choosing which photos to keep is called culling. Open a folder of photos or RAWs, compare similar shots, and tag your favorites. Browsey never changes the pictures themselves.</p>
+<figure class="clip" id="clip-4" aria-label="Choosing one photo from a burst"><div class="clip-stage"><div class="clip-frames"><div class="clip-frame current" data-caption="Select four similar photos and press Space. The two at the bottom are blurry."><img class="look-light" src="img/cull-1.webp?v=603949cc05" alt="Four frames of a fox in one burst together in the Viewer, the two at the bottom blurry" width="1000" height="675" loading="lazy" decoding="async"><img class="look-dark" src="img/cull-1-dark.webp?v=a036112032" alt="Four frames of a fox in one burst together in the Viewer, the two at the bottom blurry" width="1000" height="675" loading="lazy" decoding="async"></div><div class="clip-frame" data-caption="Click ✕ on a blurry photo to take it out of the group. The file isn't deleted."><img class="look-light" src="img/cull-2.webp?v=6a2a74f994" alt="The two sharp frames left, larger" width="1000" height="675" loading="lazy" decoding="async"><img class="look-dark" src="img/cull-2-dark.webp?v=45ef841d94" alt="The two sharp frames left, larger" width="1000" height="675" loading="lazy" decoding="async"></div><div class="clip-frame" data-caption="Click the better photo in the filmstrip to see it alone. Press Q to see how sharp it is."><img class="look-light" src="img/cull-3.webp?v=58d60d399d" alt="The sharpest frame alone, with the Scores panel at the top right" width="1000" height="675" loading="lazy" decoding="async"><img class="look-dark" src="img/cull-3-dark.webp?v=e26503c9c1" alt="The sharpest frame alone, with the Scores panel at the top right" width="1000" height="675" loading="lazy" decoding="async"></div><div class="clip-frame" data-caption="Press ⌃4 to give it the Green tag."><img class="look-light" src="img/cull-4.webp?v=63459b0420" alt="The chosen frame with a green tag" width="1000" height="675" loading="lazy" decoding="async"><img class="look-dark" src="img/cull-4-dark.webp?v=fea05eee36" alt="The chosen frame with a green tag" width="1000" height="675" loading="lazy" decoding="async"></div></div><button type="button" class="clip-arrow previous" aria-label="Previous picture"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" class="clip-arrow next" aria-label="Next picture"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div><div class="clip-controls"><button type="button" class="clip-play" aria-label="Play">▶</button><div class="clip-dots"><button type="button" class="clip-dot" aria-label="Step 1 of 4" aria-current="step"></button><button type="button" class="clip-dot" aria-label="Step 2 of 4"></button><button type="button" class="clip-dot" aria-label="Step 3 of 4"></button><button type="button" class="clip-dot" aria-label="Step 4 of 4"></button></div></div><figcaption class="clip-caption" aria-live="polite">Select four similar photos and press Space. The two at the bottom are blurry.</figcaption></figure>
 
-<h2 id="1-open-the-shoot-in-the-viewer">1. Open the shoot in the Viewer</h2>
-<ol class="steps">
-  <li><strong>Open it</strong> Go to the shoot's folder and press <kbd>Space</kbd> on its first photo. The Viewer shows it large, with the rest of the folder in the filmstrip.</li>
-  <li><strong>Keep it that way</strong> Press <kbd>⌘J</kbd> and give the folder the Viewer as its own view.</li>
-  <li><strong>Sidecars come along</strong> An XMP sidecar goes wherever its photo goes. <a href="views.html#sidecar-files">Sidecar files</a></li>
-</ol>
-<figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img src="img/picture-viewer.webp?v=d3ead285fa" alt="A photo large in the Viewer, the rest of the shoot in the filmstrip under it" width="900" height="594" loading="lazy" decoding="async"></button></figure>
+<h2 id="tags-or-ratings">Choose tags or ratings</h2>
+<p>Start with tags. They work on every photo, and their keys are ready to use. Use ratings if you shoot RAW and also work in Lightroom or Capture One.</p>
+<table class="wrap">
+  <thead><tr><th></th><th>Tags</th><th>Flags, stars and colors</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Work on</strong></td><td>Every photo: JPEG, HEIC, PNG, RAW and more</td><td>RAW files from a camera only</td></tr>
+    <tr><td><strong>Keys</strong></td><td><kbd>⌃1</kbd> to <kbd>⌃7</kbd></td><td>None until you choose them</td></tr>
+    <tr><td><strong>Also show in</strong></td><td>Finder</td><td>Lightroom and Capture One</td></tr>
+  </tbody>
+</table>
+<p>The steps below use tags. For ratings, see <a href="#ratings">Rate RAWs with flags, stars and colors</a>.</p>
 
-<h2 id="2-a-first-pass-with-tag-keys">2. A first pass with tag keys</h2>
-<p><kbd>⌃1</kbd> to <kbd>⌃7</kbd> tag a photo, and <kbd>⌃0</kbd> takes its tags off. In Settings → Shortcuts ▸ Tags you can give each tag a plain letter in the Viewer, such as <kbd>P</kbd> for a pick.</p>
-<ol class="steps">
-  <li><strong>Move on by itself</strong> Turn on Show Next File After a Tag Key in the Viewer's ⋯ menu.</li>
-  <li><strong>Go through the shoot</strong> Press one tag key for each photo. <kbd>⌘⌫</kbd> moves a reject to the Trash, and <kbd>⌘Z</kbd> brings it back.</li>
-  <li><strong>Already rated elsewhere?</strong> Stars from Lightroom and other apps show on each photo, and the Filter Bar (<kbd>⇧⌘F</kbd>) can show only the ratings you choose, such as ★★★, ★★★★ and ★★★★★ for three stars or more.</li>
-</ol>
-<figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/ratings-filter.webp?v=28295f3da7" alt="A shoot in Preview Grid with star ratings on the photos and the Filter Bar's Rating menu open" width="1000" height="660" loading="lazy" decoding="async"><img class="look-dark" src="img/ratings-filter-dark.webp?v=a936a1343a" alt="A shoot in Preview Grid with star ratings on the photos and the Filter Bar's Rating menu open" width="1000" height="660" loading="lazy" decoding="async"></button></figure>
-
-<h2 id="3-check-focus-and-sharpness">3. Check focus and sharpness</h2>
+<h2 id="other-settings-that-help">Other settings that help</h2>
 <ul>
-  <li><strong><kbd>A</kbd> shows where the camera focused</strong>, and <kbd>⇧A</kbd> zooms straight there.</li>
-  <li><strong><kbd>Q</kbd> scores the photo</strong> for sharpness and quality, and flags closed eyes.</li>
-  <li><strong><kbd>⌃P</kbd> marks what's in focus</strong> in green.</li>
-  <li><strong><kbd>Z</kbd> zooms to the same spot in every photo</strong>, so you check the same eye frame after frame. <a href="photos.html#focus-and-scores">Focus and scores</a></li>
+  <li><strong>Show the next photo after you tag or rate one.</strong> Open a photo, click the ⋯ menu at the top of the Viewer, and turn on Show Next File After Marking. This is off by default.</li>
+  <li><strong>Show every shoot the same way.</strong> In the folder that holds your shoots, press <kbd>⌘J</kbd>. Choose Preview Grid sorted by Date Taken, check Apply to Subfolders, and click Save.</li>
+  <li><strong>See your edits.</strong> If you edit in Lightroom or Capture One, turn on Picture ▸ Use Saved Edits. RAWs then look close to your edited versions. You won't see crops, or edits to only part of a photo. <a href="photos.html#raw-edits">RAWs with your edits</a></li>
 </ul>
-<figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img src="img/viewer-scores.webp?v=151b136604" alt="An owl with the camera's focus point on its eye and the Scores panel" width="1000" height="660" loading="lazy" decoding="async"></button></figure>
 
-<h2 id="4-compare-the-bursts">4. Compare the bursts</h2>
+<h2 id="1-copy-the-photos-from-the-card">1. Copy the photos from the card</h2>
 <ol class="steps">
-  <li><strong>Start Compare</strong> Press <kbd>C</kbd> on the first frame of a burst: it stays on the left as the <em>select</em>, the frame you keep so far, and the next frame shows on the right as the <em>candidate</em>.</li>
-  <li><strong>Keep the better one</strong> <kbd>S</kbd> makes the right one the select and brings in the next frame. Both zoom and move together.</li>
-  <li><strong>Done</strong> At the end of the burst, the select is the frame to keep. <a href="photos.html#compare-two-shots">Compare two shots</a></li>
+  <li><strong>Open the card</strong> Connect your camera's memory card and click it under Locations in the sidebar. The photos are usually in a folder called DCIM.</li>
+  <li><strong>Copy the photos</strong> Select them and press <kbd>⌘C</kbd>. Go to the folder on your Mac where you want them and press <kbd>⌘V</kbd>.</li>
+  <li><strong>Eject the card</strong> Click the Eject button next to it in the sidebar.</li>
 </ol>
-<figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img src="img/picture-compare.webp?v=21b85d9664" alt="Two frames of a burst side by side, the select on the left" width="900" height="594" loading="lazy" decoding="async"></button></figure>
 
-<h2 id="5-gather-the-keepers">5. Gather the keepers</h2>
+<h2 id="2-tag-each-photo">2. Tag each photo</h2>
+<ol class="steps">
+  <li><strong>Open the first photo</strong> Select it and press <kbd>Space</kbd>. The other photos are in the filmstrip.</li>
+  <li><strong>Tag it</strong> Press <kbd>⌃4</kbd> to give a photo you like the Green tag. <kbd>⌃1</kbd> to <kbd>⌃7</kbd> are Red, Orange, Yellow, Green, Blue, Purple and Gray.</li>
+  <li><strong>Go to the next photo</strong> Press <kbd>→</kbd>. If you turned on Show Next File After Marking, the next photo shows as soon as you tag one. To leave a photo without a tag, press <kbd>→</kbd>.</li>
+  <li><strong>Change your mind</strong> Press <kbd>⌃0</kbd> to remove all tags from a photo.</li>
+  <li><strong>Delete bad photos</strong> Press <kbd>⌘⌫</kbd> to move a photo to the Trash. Press <kbd>⌘Z</kbd> to bring it back.</li>
+</ol>
+
+<h2 id="3-check-focus-and-exposure">3. Check focus and exposure</h2>
 <ul>
-  <li><strong>Show only the picks</strong> with the Filter Bar (<kbd>⇧⌘F</kbd>), by tag or rating.</li>
-  <li><strong>Move them in one go</strong> with File ▸ Move To… (<kbd>⇧⌘M</kbd>), or File ▸ New Folder with Selection.</li>
-  <li><strong>From several shoots at once</strong>, Edit ▸ Add to Copied Items gathers photos from one folder after another for one Paste. <a href="copy-and-move.html">Copying and moving</a></li>
-  <li><strong>See them as you edited them</strong> with Picture ▸ Use Saved Edits, which shows the edits Lightroom and others saved. <a href="photos.html#raw-edits">RAW edits</a></li>
+  <li><kbd>⇧A</kbd> zooms to where the camera focused, and <kbd>D</kbd> zooms to the next face.</li>
+  <li><kbd>Q</kbd> scores the photo for sharpness and quality, and shows if someone's eyes are closed.</li>
+  <li><kbd>⌃P</kbd> marks the sharp parts in green.</li>
+  <li><kbd>E</kbd> marks areas that are too bright in red and too dark in blue. In this picture, the clouds are too bright and have lost their detail. Drag the divider to compare.</li>
 </ul>
-<h2 id="6-name-the-keepers">6. Name the keepers</h2>
-<ol class="steps">
-  <li><strong>Open the Rename sheet</strong> Select the keepers and press <kbd>Return</kbd> or <kbd>F2</kbd>, then click Build Name.</li>
-  <li><strong>Build the name</strong> Add the details you file by, such as Date Taken, Model and Counter, for names like <code>2025-08-14_X-T5_001.jpg</code>. The counter counts in the order the photos were taken.</li>
-  <li><strong>Check, then rename</strong> Each new name shows beside the old one before anything changes. A RAW's JPEG and its XMP sidecar get the same new name, and <kbd>⌘Z</kbd> puts every name back. <a href="renaming.html#build-name">Name photos by what they say</a></li>
-</ol>
-<aside class="tip"><p><strong>Every key here can be changed</strong> in Settings → Shortcuts.</p></aside>
+<figure class="beforeafter" style="--position: 50%"><div class="beforeafter-frame"><div class="beforeafter-before"><img class="look-light" src="img/viewer-plain.webp?v=1fc7db1fd2" alt="A coast road and the sea in daylight, with bright clouds" width="1000" height="675" loading="lazy" decoding="async"><img class="look-dark" src="img/viewer-plain-dark.webp?v=dc2fdde256" alt="A coast road and the sea in daylight, with bright clouds" width="1000" height="675" loading="lazy" decoding="async"></div><div class="beforeafter-after"><img class="look-light" src="img/viewer-exposure.webp?v=5d74c627dd" alt="The same photo with the burnt-out clouds and surf in red and the darkest rocks in blue" width="1000" height="675" loading="lazy" decoding="async"><img class="look-dark" src="img/viewer-exposure-dark.webp?v=49693699c3" alt="The same photo with the burnt-out clouds and surf in red and the darkest rocks in blue" width="1000" height="675" loading="lazy" decoding="async"></div><span class="beforeafter-label left">The photo</span><span class="beforeafter-label right">Exposure warnings</span><div class="beforeafter-divider" aria-hidden="true"><span></span></div><input type="range" min="0" max="100" value="50" aria-label="Exposure warnings off and on: drag to compare The photo and Exposure warnings"></div></figure>
+<p>Scores, focus peaking and exposure warnings stay on when you go to another photo. <a href="photos.html#check-a-shot-with-one-key">Every tool and its key</a></p>
 
-        <a class="next-page" href="reading.html"><span>Next</span>Reading Files →</a>
+<h2 id="4-compare-similar-photos">4. Compare similar photos</h2>
+<ol class="steps">
+  <li><strong>Start Compare</strong> Press <kbd>C</kbd> on the first photo. It stays on the left, and the next photo shows on the right. The photo on the left is your favorite so far. Browsey calls it the Select, and the one on the right the Candidate.</li>
+  <li><strong>Keep the better one</strong> If the left photo is better, press <kbd>→</kbd>. If the right one is better, press <kbd>S</kbd>, and it moves to the left. Either key shows the next photo on the right.</li>
+  <li><strong>Finish</strong> If the last photo on the right is the best one, press <kbd>⇧S</kbd> to swap them. Then press <kbd>C</kbd> to close Compare. Your favorite stays selected.</li>
+</ol>
+<figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/picture-compare.webp?v=55af9349b9" alt="Two frames of an owl side by side in Compare, the select on the left and the candidate on the right, the filmstrip under them" width="1000" height="675" loading="lazy" decoding="async"><img class="look-dark" src="img/picture-compare-dark.webp?v=91bf2a4d00" alt="Two frames of an owl side by side in Compare, the select on the left and the candidate on the right, the filmstrip under them" width="1000" height="675" loading="lazy" decoding="async"></button></figure>
+
+<aside class="note"><p><strong>Compare selects both photos.</strong> Tags and <kbd>⌘⌫</kbd> apply to both. To tag or delete one photo, click it in the filmstrip first.</p></aside>
+
+<h2 id="5-show-only-your-best-photos">5. Show only your best photos</h2>
+<p>Open the Filter Bar with <kbd>⇧⌘F</kbd>, click Tags and choose Green.</p>
+<figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/tags-filter.webp?v=747402f7ed" alt="A folder of photos in Preview Grid with the Filter Bar's Tags menu open, narrowed to the photos with the Green tag" width="1000" height="530" loading="lazy" decoding="async"><img class="look-dark" src="img/tags-filter-dark.webp?v=82be5ecf76" alt="A folder of photos in Preview Grid with the Filter Bar's Tags menu open, narrowed to the photos with the Green tag" width="1000" height="530" loading="lazy" decoding="async"></button></figure>
+<p>To move them to another folder, select them and press <kbd>⇧⌘M</kbd>, or choose File ▸ New Folder with Selection. Do this in Preview Grid or Preview Rows with View ▸ Fold Sidecar Files on. The XMP files, which hold your ratings and edits, then move with the photos.</p>
+
+<h2 id="6-rename-them">6. Rename them</h2>
+<p>Select two or more photos, press <kbd>Return</kbd> and click Build Name. Choose what goes in the name, such as the date, the camera and a number. Leave <strong>Rename related files too</strong> on to give a RAW, its JPEG and its XMP file the same name.</p>
+<figure class="switcher"><div class="switcher-tabs" role="tablist" aria-label="Before and after renaming"><button role="tab" type="button" id="switcher-1-tab-0" aria-controls="switcher-1-panel-0" aria-selected="true" tabindex="0">Before</button><button role="tab" type="button" id="switcher-1-tab-1" aria-controls="switcher-1-panel-1" aria-selected="false" tabindex="-1">After</button></div><div class="switcher-panels"><div role="tabpanel" id="switcher-1-panel-0" aria-labelledby="switcher-1-tab-0"><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/rename-before.webp?v=2f81243a70" alt="A folder of files named by the camera, DSC08120.ARW, DSC08120.JPG and so on" width="1000" height="686" loading="lazy" decoding="async"><img class="look-dark" src="img/rename-before-dark.webp?v=99d63341f5" alt="A folder of files named by the camera, DSC08120.ARW, DSC08120.JPG and so on" width="1000" height="686" loading="lazy" decoding="async"></button></div><div role="tabpanel" id="switcher-1-panel-1" aria-labelledby="switcher-1-tab-1" hidden><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/rename-after.webp?v=5358a4a8bd" alt="The same files named by date, camera and number, each RAW and JPEG pair sharing a name" width="1000" height="686" loading="lazy" decoding="async"><img class="look-dark" src="img/rename-after-dark.webp?v=7d3c2e9a48" alt="The same files named by date, camera and number, each RAW and JPEG pair sharing a name" width="1000" height="686" loading="lazy" decoding="async"></button></div></div></figure>
+<p><a href="renaming.html#build-name">More about Build Name</a></p>
+
+<h2 id="ratings">Rate RAWs with flags, stars and colors</h2>
+<p>Browsey can rate RAW files from a camera, such as ARW, CR3, NEF and RAF. It saves the rating in a small XMP file next to the RAW, where Lightroom and Capture One look for it. The RAW itself doesn't change.</p>
+<p>You can't rate JPEG, HEIC, TIFF, PNG or DNG photos, because Lightroom could then lose the edits saved inside them. Browsey still shows the ratings that other apps gave them.</p>
+
+<h3 id="rating-keys">Choose your rating keys</h3>
+<p>Browsey has no rating keys until you choose them. You can use single keys, such as <kbd>5</kbd> for five stars. You only need to do this once.</p>
+<ol class="steps">
+  <li><strong>Open the shortcuts</strong> Go to Settings → Shortcuts and find <strong>Photo Rating &amp; Color</strong>.</li>
+  <li><strong>Find the Viewer line</strong> Each rating has two lines. Keys on the <strong>App</strong> line work everywhere and use <kbd>⌘</kbd>, <kbd>⌃</kbd> or <kbd>⌥</kbd> with another key. Keys on the <strong>Viewer</strong> line work only while you view a photo, so they can be single keys.</li>
+  <li><strong>Add your keys</strong> Click an empty key on the <strong>Viewer</strong> line and press the key you want. In this picture, <kbd>1</kbd> to <kbd>5</kbd> give stars, <kbd>P</kbd> is Picked and <kbd>X</kbd> is Rejected.</li>
+</ol>
+<figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/rating-keys.webp?v=2a191086d1" alt="Settings, the Shortcuts page at Photo Rating and Color: each rating has an App line and a Viewer line, with single keys on the Viewer lines" width="832" height="732" loading="lazy" decoding="async"><img class="look-dark" src="img/rating-keys-dark.webp?v=f627ef431d" alt="Settings, the Shortcuts page at Photo Rating and Color: each rating has an App line and a Viewer line, with single keys on the Viewer lines" width="832" height="732" loading="lazy" decoding="async"></button><figcaption>You choose which keys to use.</figcaption></figure>
+
+<h3 id="rate-and-filter">Rate and filter</h3>
+<ul>
+  <li><strong>Rate one RAW:</strong> open it and press one of your keys. For example, press <kbd>5</kbd> for five stars, or <kbd>X</kbd> to reject it.</li>
+  <li><strong>Rate several:</strong> select them and choose File ▸ Photo Rating &amp; Color. If you selected other files too, Browsey skips them and tells you how many.</li>
+  <li><strong>Show only the best:</strong> open the Filter Bar with <kbd>⇧⌘F</kbd>, and choose Picked, a star rating or a color in Rating &amp; Color. Ratings from Lightroom and Capture One work too.</li>
+</ul>
+<figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/ratings-filter.webp?v=7ec2bbca3b" alt="A shoot in Preview Grid with the Filter Bar's Rating and Color menu open, narrowed to the frames with four and five stars" width="1000" height="732" loading="lazy" decoding="async"><img class="look-dark" src="img/ratings-filter-dark.webp?v=4dd20cf626" alt="A shoot in Preview Grid with the Filter Bar's Rating and Color menu open, narrowed to the frames with four and five stars" width="1000" height="732" loading="lazy" decoding="async"></button></figure>
+
+<h2 id="with-lightroom-and-capture-one">With Lightroom and Capture One</h2>
+<ul>
+  <li><strong>See Browsey's ratings in Lightroom Classic:</strong> first select the photos in Lightroom and press <kbd>⌘S</kbd> to save your changes. Rate them in Browsey. Then choose Metadata ▸ Read Metadata from Files in Lightroom. This replaces Lightroom's own ratings and edits for those photos with the ones in the files.</li>
+  <li><strong>See Lightroom Classic's ratings in Browsey:</strong> choose Metadata ▸ Save Metadata to Files in Lightroom.</li>
+  <li><strong>Capture One</strong> has no flags. Use stars or colors instead.</li>
+</ul>
+<p>See also <a href="photos.html#culling">Tag or rate photos</a>.</p>
+
+        <a class="next-page" href="code.html"><span>Next</span>Read & Edit Code →</a>
       </article>
     </div>
   </main>
 
   <footer class="site-footer">
     <div class="footer-inner">
-      <p><img src="icon.svg" alt="" width="20" height="20"> Browsey is a fast, native file browser and professional photo viewer for macOS 26 and Apple silicon. Free to use, all rights reserved.</p>
+      <p><img src="icon.svg" alt="" width="20" height="20"> Browsey is a fast file browser and photo viewer for macOS 26 and Apple silicon. Free to use, all rights reserved.</p>
       <ul>
         <li><a href="https://github.com/mdemirhan/browsey/releases/latest/download/Browsey-arm64.dmg">Download</a></li>
         <li><a href="https://github.com/mdemirhan/browsey/issues">Report an issue</a></li>

@@ -8,6 +8,24 @@
     menu.setAttribute("aria-expanded", String(open));
   });
 
+  // A link to a part of this page leaves the menu open over it.
+  nav?.addEventListener("click", (event) => {
+    if (!event.target.closest("a")) return;
+    nav.classList.remove("open");
+    menu?.setAttribute("aria-expanded", "false");
+  });
+
+  // The list of guides starts with this page's own entry and its sections in sight, with room under the list to get there.
+  const sidebar = document.querySelector(".sidebar");
+  const here = sidebar?.querySelector("li.current");
+  if (here && getComputedStyle(sidebar).position === "sticky") {
+    const seen = Math.min(sidebar.clientHeight, window.innerHeight - sidebar.getBoundingClientRect().top - 16);
+    const past = Math.min(here.offsetTop + here.offsetHeight - seen, here.offsetTop - 40);
+    const short = past - (sidebar.scrollHeight - sidebar.clientHeight);
+    if (past > 0 && short > 0) sidebar.style.paddingBottom = `${short + 24}px`;
+    if (past > 0) sidebar.scrollTop = past;
+  }
+
   // A command to paste in Terminal gets a button that copies it, and says so for a moment.
   const copyIcon = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-.5a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5"/></svg>';
   const copiedIcon = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg>';
@@ -202,12 +220,13 @@ for (const figure of document.querySelectorAll(".beforeafter")) {
 }
 
 // Clips: each picture in turn, the last held longer, round again. They play while on screen, unless the reader asked
-// for less motion; the button pauses and plays, a dot shows that step.
+// for less motion; the button pauses and plays, a dot shows that step, an arrow the one before or after.
 for (const clip of document.querySelectorAll(".clip")) {
   const frames = [...clip.querySelectorAll(".clip-frame")];
   const dots = [...clip.querySelectorAll(".clip-dot")];
   const play = clip.querySelector(".clip-play");
   const caption = clip.querySelector(".clip-caption");
+  const pace = Number(clip.dataset.pace);
   const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let index = 0;
   let timer = null;
@@ -225,7 +244,7 @@ for (const clip of document.querySelectorAll(".clip")) {
     timer = setTimeout(() => {
       show(index + 1);
       schedule();
-    }, index === frames.length - 1 ? 3200 : 1700);
+    }, pace || (index === frames.length - 1 ? 3200 : 1700));
   };
   const setPlaying = (value) => {
     playing = value;
@@ -234,12 +253,13 @@ for (const clip of document.querySelectorAll(".clip")) {
     schedule();
   };
   play.addEventListener("click", () => setPlaying(!playing));
-  dots.forEach((dot, i) =>
-    dot.addEventListener("click", () => {
-      show(i);
-      setPlaying(false);
-    }),
-  );
+  const choose = (next) => {
+    show(next);
+    setPlaying(false);
+  };
+  dots.forEach((dot, i) => dot.addEventListener("click", () => choose(i)));
+  clip.querySelector(".clip-arrow.previous").addEventListener("click", () => choose(index - 1));
+  clip.querySelector(".clip-arrow.next").addEventListener("click", () => choose(index + 1));
   if ("IntersectionObserver" in window) {
     new IntersectionObserver(
       (entries) => {

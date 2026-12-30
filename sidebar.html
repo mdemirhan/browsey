@@ -4,18 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sidebar and folder tree · Browsey Help</title>
-  <meta name="description" content="Favorites and your disks, a folder tree you expand in place, and four options that keep it short: fold the folders you've left, shorten long folders, pin the parent folders and keep a button back to your folder.">
+  <meta name="description" content="Go to your favorite folders, disks and cloud drives, and browse all your folders.">
   <meta name="color-scheme" content="light dark">
   <script>try { var theme = localStorage.getItem("theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch (error) {}</script>
   <link rel="canonical" href="https://browsey.app/sidebar.html">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Sidebar and folder tree · Browsey Help">
-  <meta property="og:description" content="Favorites and your disks, a folder tree you expand in place, and four options that keep it short: fold the folders you've left, shorten long folders, pin the parent folders and keep a button back to your folder.">
+  <meta property="og:description" content="Go to your favorite folders, disks and cloud drives, and browse all your folders.">
   <meta property="og:url" content="https://browsey.app/sidebar.html">
-  <meta property="og:image" content="https://browsey.app/img/two-panes.webp?v=7fe4cf4f0c">
+  <meta property="og:image" content="https://browsey.app/img/window.webp?v=7ae59a85b6">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=d8aece6100">
-  <script src="site.js?v=d8aece6100" defer></script>
+  <link rel="stylesheet" href="style.css?v=1d5d58be4b">
+  <script src="site.js?v=1d5d58be4b" defer></script>
 </head>
 <body class="layout-guide">
   <a class="skip" href="#content">Skip to content</a>
@@ -26,7 +26,7 @@
         <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
       </button>
       <nav class="site-nav" id="site-nav" aria-label="Site">
-        <a href="./#guides" aria-current="page">Guides</a><a href="features.html">All Features</a><a href="whats-new.html">What's New</a>
+        <a href="./#what-you-can-do">Common Tasks</a><a href="./#guide" aria-current="page">Guide</a><a href="whats-new.html">What's New</a>
         <form class="search" role="search" hidden>
           <input type="search" placeholder="Search the guide" aria-label="Search the guide" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
           <div class="search-results" id="search-results" role="listbox" hidden></div>
@@ -40,61 +40,64 @@
   <main id="content">
     <div class="page-head">
       <h1>Sidebar and folder tree</h1>
-      <p class="lead">Favorites and your disks, a folder tree you expand in place, and four options that keep it short: fold the folders you've left, shorten long folders, pin the parent folders and keep a button back to your folder.</p>
+      <p class="lead">Go to your favorite folders, disks and cloud drives, and browse all your folders.</p>
     </div>
     <div class="page-body">
-      <nav class="sidebar" aria-label="Guides"><button class="sidebar-toggle" type="button" aria-expanded="false">All guides</button><ul class="guide-list"><li><a href="getting-started.html">Getting Started</a></li><li><a href="finding-files.html">Finding Files</a></li><li class="current"><a href="sidebar.html" aria-current="page">Sidebar & Tree</a><ul class="toc"><li><a href="#favorites-and-locations">Favorites and Locations</a></li><li><a href="#the-folder-tree">The folder tree</a></li><li><a href="#filter-the-tree">Filter the tree</a></li><li><a href="#keep-it-tidy">Keep the tree tidy</a></li></ul></li><li><a href="copy-and-move.html">Copying & Moving</a></li><li><a href="tabs.html">Tabs & Panes</a></li><li><a href="views.html">Views</a></li><li><a href="photos.html">Photos</a></li><li><a href="culling.html">Culling a Shoot</a></li><li><a href="reading.html">Reading Files</a></li><li><a href="renaming.html">Rename & Convert</a></li><li><a href="sizes.html">Sizes & Info</a></li><li><a href="keys.html">Keys & Settings</a></li><li><a href="features.html">All Features</a></li><li><a href="whats-new.html">What's New</a></li></ul></nav>
+      <nav class="sidebar" aria-label="Guides"><button class="sidebar-toggle" type="button" aria-expanded="false">All guides</button><div class="guide-groups"><p class="guide-group">Common tasks</p><ul class="guide-list"><li><a href="preview.html">Instead of Preview</a></li><li><a href="tidy.html">Free Up Space</a></li><li><a href="compare.html">Compare Folders</a></li><li><a href="collect.html">Collect Files</a></li><li><a href="culling.html">Pick the Best Photos</a></li><li><a href="code.html">Read & Edit Code</a></li></ul><p class="guide-group">Basics</p><ul class="guide-list"><li><a href="getting-started.html">Getting Started</a></li><li><a href="switching.html">From Finder or Windows</a></li><li class="current"><a href="sidebar.html" aria-current="page">Sidebar & Folder Tree</a><ul class="toc"><li><a href="#favorites-and-locations">Favorites and Locations</a></li><li><a href="#the-folder-tree">The folder tree</a></li><li><a href="#filter-the-tree">Find a folder in the tree</a></li><li><a href="#keep-it-tidy">Keep the tree short</a></li></ul></li><li><a href="tabs.html">Tabs, Panes & Windows</a></li><li><a href="views.html">Views</a></li><li><a href="keys.html">Shortcuts & Settings</a></li></ul><p class="guide-group">Working with files</p><ul class="guide-list"><li><a href="finding-files.html">Finding Files</a></li><li><a href="copy-and-move.html">Copying, Moving & Deleting</a></li><li><a href="safety.html">Protecting Your Files</a></li><li><a href="new-files.html">New Files & Folders</a></li><li><a href="renaming.html">Renaming</a></li><li><a href="archives.html">Zip Files & Archives</a></li><li><a href="sizes.html">File & Folder Sizes</a></li><li><a href="info.html">File Info & Tags</a></li><li><a href="clouds.html">Cloud Drives</a></li></ul><p class="guide-group">Photos and documents</p><ul class="guide-list"><li><a href="viewer.html">The Viewer</a></li><li><a href="photos.html">Photos & RAWs</a></li><li><a href="reading.html">Documents, Code & Media</a></li><li><a href="convert.html">Converting Images</a></li></ul><p class="guide-group">Releases</p><ul class="guide-list"><li><a href="whats-new.html">What's New</a></li></ul></div></nav>
       <article class="prose">
         <h2 id="favorites-and-locations">Favorites and Locations</h2>
-<p>The left pane starts with your Favorites, then Locations: Home, your disks, disk images and servers, and the Trash.</p>
+<p>Favorites are the folders you use most. Locations are your home folder, disks, servers, cloud drives and the Trash.</p>
 <ul>
-  <li><strong>Add a folder to Favorites</strong> with <kbd>⌃⌘T</kbd> (File ▸ Add to Favorites).</li>
-  <li><strong>Reorder Favorites</strong> by dragging them.</li>
-  <li><strong>Give a favorite its own icon:</strong> right-click it, choose Change Icon…, and search the system's symbols by name.</li>
-  <li><strong>Eject</strong> a disk, disk image or server with the Eject button beside it.</li>
-  <li><strong>Favorites in Their Own Section</strong> (View ▸ Folder Tree) puts Favorites and Locations in a section of their own above the tree. It's off at first, and they are listed at the top of the tree.</li>
+  <li><strong>Add a favorite:</strong> select a folder and press <kbd>⌃⌘T</kbd>. Drag favorites to change their order.</li>
+  <li><strong>Change a favorite's icon:</strong> right-click it and choose Change Icon…</li>
+  <li><strong>Eject a disk:</strong> click the Eject button next to it, or press <kbd>⌘E</kbd>.</li>
+  <li><strong>Show Favorites and Locations separately</strong> from the folder tree: choose View ▸ Folder Tree ▸ Favorites in Their Own Section.</li>
 </ul>
-
-<h2 id="the-folder-tree">The folder tree</h2>
-<p>The tree shows the folders inside each other, so you can look into a folder without leaving the one you're in.</p>
-<ul>
-  <li><strong>A click on a folder</strong> opens it in the pane. A double-click also expands or collapses it in the tree. Turn on View ▸ Folder Tree ▸ Expand Folders with a Single Click to have one click do both.</li>
-  <li><strong>With the keyboard:</strong> <kbd>Tab</kbd> moves the keyboard between the tree and the panes. <kbd>↑</kbd> and <kbd>↓</kbd> go to the folder above or below and open it, <kbd>→</kbd> expands a folder and <kbd>←</kbd> collapses it.</li>
-  <li><strong>Start the tree at a folder.</strong> Select a folder and choose Go ▸ Use as Tree Root: the tree then shows only that folder and what's inside it. A click on Home or a disk in Locations starts the tree there too, and <kbd>⇧⌘H</kbd> (Go ▸ Home) starts it at your home folder again. The bar above the tree names the folder it starts at.</li>
-  <li><strong>Hide the tree</strong> with <kbd>⌃⌘S</kbd> (View ▸ Hide Folder Tree), and show it again the same way.</li>
-</ul>
-
-<h2 id="filter-the-tree">Filter the tree</h2>
-<p>Click in the tree and type part of a folder's name. The tree shows only the folders whose names match, each with the folders above it, and the path to the folder you're in. The best match is selected, and nothing opens until you press <kbd>Space</kbd>, <kbd>Return</kbd> or <kbd>→</kbd>. <kbd>Esc</kbd> ends the filter. The bar above the tree sets how letters match: <a href="finding-files.html#fuzzy-or-contains">Fuzzy or Contains</a>.</p>
-<figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/tree-filter.webp?v=8b55ecab55" alt="The folder tree filtered by tes: tests and fixtures left with the matching letters marked, Lighthouse, app and src dimmed above them, and the way to components, the folder on screen" width="1000" height="663" loading="lazy" decoding="async"><img class="look-dark" src="img/tree-filter-dark.webp?v=a11251d45c" alt="The folder tree filtered by tes: tests and fixtures left with the matching letters marked, Lighthouse, app and src dimmed above them, and the way to components, the folder on screen" width="1000" height="663" loading="lazy" decoding="async"></button><figcaption>Typing tes leaves tests and fixtures, and the way to the folder you're in.</figcaption></figure>
-
-<h2 id="keep-it-tidy">Keep the tree tidy</h2>
-<p>As you go from folder to folder, the folders you opened stay expanded and the tree grows long. Four options keep it short. Fold Folders You’ve Left and Shorten Long Folders are on at first, and the other two are off. Turn each on or off in View ▸ Folder Tree, or in the options bar at the bottom of the tree.</p>
 <table>
-  <thead><tr><th>Option</th><th>What it does</th></tr></thead>
+  <thead><tr><th>Keys</th><th>Go to</th></tr></thead>
   <tbody>
-    <tr><td><strong>Fold Folders You’ve Left</strong></td><td>A folder you haven't used while you opened two other folders folds into a single row. The row shows where you were inside it, and a click takes you back there.</td></tr>
-    <tr><td><strong>Shorten Long Folders</strong></td><td>A folder with more than nine subfolders shows only the two on each side of the path to the folder you're in. The rest are behind a row above and a row below, such as “3 more”: click one to show them.</td></tr>
-    <tr><td><strong>Pin Parent Folders While Scrolling</strong></td><td>As you scroll, the folders that hold the rows at the top stay pinned at the top, so you always see where you are.</td></tr>
-    <tr><td><strong>Button Back to Your Folder</strong></td><td>When the folder you're in scrolls out of sight, a button appears that scrolls back to it.</td></tr>
+    <tr><td><kbd>⇧⌘H</kbd></td><td>Home</td></tr>
+    <tr><td><kbd>⇧⌘O</kbd></td><td>Documents</td></tr>
+    <tr><td><kbd>⇧⌘D</kbd></td><td>Desktop</td></tr>
+    <tr><td><kbd>⌥⌘L</kbd></td><td>Downloads</td></tr>
+    <tr><td><kbd>⇧⌘I</kbd></td><td>iCloud Drive</td></tr>
+    <tr><td><kbd>⇧⌘A</kbd></td><td>Applications</td></tr>
   </tbody>
 </table>
-<p>Here, the same three folders were opened one after the other, with Fold Folders You’ve Left off and on:</p>
-<figure class="beforeafter" style="--position: 50%"><div class="beforeafter-frame"><div class="beforeafter-before"><img class="look-light" src="img/tree-plain.webp?v=b91c8aa178" alt="The folder tree with app, design and photos all still expanded after opening them" width="1000" height="663" loading="lazy" decoding="async"><img class="look-dark" src="img/tree-plain-dark.webp?v=33f37e9230" alt="The folder tree with app, design and photos all still expanded after opening them" width="1000" height="663" loading="lazy" decoding="async"></div><div class="beforeafter-after"><img class="look-light" src="img/tree-folded.webp?v=df4d3d7e6c" alt="The folder tree with the folders left behind folded into single rows" width="1000" height="663" loading="lazy" decoding="async"><img class="look-dark" src="img/tree-folded-dark.webp?v=12e42ea59b" alt="The folder tree with the folders left behind folded into single rows" width="1000" height="663" loading="lazy" decoding="async"></div><span class="beforeafter-label left">Off</span><span class="beforeafter-label right">Folded</span><div class="beforeafter-divider" aria-hidden="true"><span></span></div><input type="range" min="0" max="100" value="50" aria-label="Folding folders you left: drag to compare Off and Folded"></div></figure>
-<p>And a folder of twelve monthly folders, with Shorten Long Folders off and on:</p>
-<figure class="beforeafter" style="--position: 50%"><div class="beforeafter-frame"><div class="beforeafter-before"><img class="look-light" src="img/tree-long.webp?v=e7f29be1ae" alt="The folder tree listing all twelve monthly folders inside Archive" width="1000" height="663" loading="lazy" decoding="async"><img class="look-dark" src="img/tree-long-dark.webp?v=c1f955746e" alt="The folder tree listing all twelve monthly folders inside Archive" width="1000" height="663" loading="lazy" decoding="async"></div><div class="beforeafter-after"><img class="look-light" src="img/tree-shortened.webp?v=c008940c85" alt="The folder tree listing only the two monthly folders on each side of the one open, the rest behind rows reading 3 more and 4 more" width="1000" height="663" loading="lazy" decoding="async"><img class="look-dark" src="img/tree-shortened-dark.webp?v=7a32036eac" alt="The folder tree listing only the two monthly folders on each side of the one open, the rest behind rows reading 3 more and 4 more" width="1000" height="663" loading="lazy" decoding="async"></div><span class="beforeafter-label left">Off</span><span class="beforeafter-label right">Shortened</span><div class="beforeafter-divider" aria-hidden="true"><span></span></div><input type="range" min="0" max="100" value="50" aria-label="Shortening a long folder: drag to compare Off and Shortened"></div></figure>
-<p>And the other two, with app/src/components open and the tree scrolled down into Archive. Hover over or tap a number:</p>
-<figure class="tour"><div class="tour-picture"><img class="look-light" src="img/tree-pinned.webp?v=d4e3d92507" alt="The folder tree scrolled down to Archive's monthly folders, with Lighthouse and Archive pinned at the top and a button reading components above the rows" width="1000" height="663" loading="lazy" decoding="async"><img class="look-dark" src="img/tree-pinned-dark.webp?v=6abe7e50d4" alt="The folder tree scrolled down to Archive's monthly folders, with Lighthouse and Archive pinned at the top and a button reading components above the rows" width="1000" height="663" loading="lazy" decoding="async"><button class="pin" type="button" style="left:21.6%;top:15.7%" data-spot="0" aria-label="1: Pin Parent Folders While Scrolling">1</button><button class="pin" type="button" style="left:24.6%;top:21.7%" data-spot="1" aria-label="2: Button Back to Your Folder">2</button></div><ol class="tour-legend"><li data-spot="0"><span class="pin-number">1</span><div><strong>Pin Parent Folders While Scrolling</strong> Lighthouse and Archive hold the rows at the top, so they stay pinned there as you scroll.</div></li><li data-spot="1"><span class="pin-number">2</span><div><strong>Button Back to Your Folder</strong> The folder you're in, components, has scrolled out of sight. Click the button to scroll back to it.</div></li></ol></figure>
-<p>The folders above the one you're in never fold, and the folder you're in lists all its subfolders. Nothing folds or moves while your pointer or keyboard is in the tree, so rows never jump under the cursor: the tree tidies once you leave it.</p>
 
-        <a class="next-page" href="copy-and-move.html"><span>Next</span>Copying & Moving →</a>
+<h2 id="the-folder-tree">The folder tree</h2>
+<p>The folder tree shows your folders and the folders inside them. Click a folder to open it. Click its arrow to see what is inside.</p>
+<ul>
+  <li><strong>Use the keyboard:</strong> press <kbd>Tab</kbd> to go to the tree. Press <kbd>↑</kbd> and <kbd>↓</kbd> to choose a folder, <kbd>→</kbd> to expand it and <kbd>←</kbd> to collapse it.</li>
+  <li><strong>Show only one folder in the tree:</strong> select it and choose Go ▸ Use as Tree Root. Press <kbd>⇧⌘H</kbd> to go back to your home folder.</li>
+  <li><strong>Expand with one click:</strong> choose View ▸ Folder Tree ▸ Expand Folders with a Single Click.</li>
+  <li><strong>Hide the tree:</strong> press <kbd>⌃⌘S</kbd>. Press it again to show it.</li>
+</ul>
+
+<h2 id="filter-the-tree">Find a folder in the tree</h2>
+<p>Click in the tree and type part of a folder's name. The tree shows only the folders that match. Press <kbd>Return</kbd> to open the selected one, or <kbd>Esc</kbd> to show all folders again.</p>
+<figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/tree-filter.webp?v=22d46258a0" alt="The folder tree filtered by co: Contracts, Coastlines book and other matches left with the matching letters marked, the folders above them dimmed" width="1000" height="766" loading="lazy" decoding="async"><img class="look-dark" src="img/tree-filter-dark.webp?v=b945f20e6c" alt="The folder tree filtered by co: Contracts, Coastlines book and other matches left with the matching letters marked, the folders above them dimmed" width="1000" height="766" loading="lazy" decoding="async"></button><figcaption>Type “co” to see only the folders that match.</figcaption></figure>
+
+<h2 id="keep-it-tidy">Keep the tree short</h2>
+<p>The tree gets long as you open more folders. These options in View ▸ Folder Tree keep it short:</p>
+<h3 id="fold">Fold Folders You’ve Left</h3>
+<p>After you open two other folders, the tree folds the one you left into one row. Click the row to go back. This is on by default. Both pictures show the tree after opening the same five folders:</p>
+<figure class="switcher"><div class="switcher-tabs" role="tablist" aria-label="Folding folders you left"><button role="tab" type="button" id="switcher-9-tab-0" aria-controls="switcher-9-panel-0" aria-selected="true" tabindex="0">Off</button><button role="tab" type="button" id="switcher-9-tab-1" aria-controls="switcher-9-panel-1" aria-selected="false" tabindex="-1">On</button></div><div class="switcher-panels"><div role="tabpanel" id="switcher-9-panel-0" aria-labelledby="switcher-9-tab-0"><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/tree-plain.webp?v=7af8272345" alt="A long folder tree, with every folder visited still expanded" width="1000" height="730" loading="lazy" decoding="async"><img class="look-dark" src="img/tree-plain-dark.webp?v=74e55f6d88" alt="A long folder tree, with every folder visited still expanded" width="1000" height="730" loading="lazy" decoding="async"></button></div><div role="tabpanel" id="switcher-9-panel-1" aria-labelledby="switcher-9-tab-1" hidden><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/tree-folded.webp?v=babb1fd3b7" alt="The folder tree with the folders left behind folded into single rows" width="1000" height="730" loading="lazy" decoding="async"><img class="look-dark" src="img/tree-folded-dark.webp?v=a30f03a063" alt="The folder tree with the folders left behind folded into single rows" width="1000" height="730" loading="lazy" decoding="async"></button></div></div></figure>
+<h3 id="shorten">Shorten Long Folders</h3>
+<p>If a folder has more than nine subfolders, the tree shows only the ones near your current folder. Click a row such as “3 more” to see the others. This is on by default.</p>
+<figure class="switcher"><div class="switcher-tabs" role="tablist" aria-label="Shortening a long folder"><button role="tab" type="button" id="switcher-10-tab-0" aria-controls="switcher-10-panel-0" aria-selected="true" tabindex="0">Off</button><button role="tab" type="button" id="switcher-10-tab-1" aria-controls="switcher-10-panel-1" aria-selected="false" tabindex="-1">On</button></div><div class="switcher-panels"><div role="tabpanel" id="switcher-10-panel-0" aria-labelledby="switcher-10-tab-0"><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/tree-long.webp?v=5a1ea20d85" alt="The folder tree listing every shoot inside Pictures" width="1000" height="730" loading="lazy" decoding="async"><img class="look-dark" src="img/tree-long-dark.webp?v=d5a7a5314d" alt="The folder tree listing every shoot inside Pictures" width="1000" height="730" loading="lazy" decoding="async"></button></div><div role="tabpanel" id="switcher-10-panel-1" aria-labelledby="switcher-10-tab-1" hidden><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/tree-shortened.webp?v=c89d546039" alt="The folder tree listing only the shoots around the one open, the rest behind rows that say how many more there are" width="1000" height="730" loading="lazy" decoding="async"><img class="look-dark" src="img/tree-shortened-dark.webp?v=4eab90d01f" alt="The folder tree listing only the shoots around the one open, the rest behind rows that say how many more there are" width="1000" height="730" loading="lazy" decoding="async"></button></div></div></figure>
+<h3 id="pin">Two more options</h3>
+<p>These are off by default. Hover over or tap a number to see what each one does:</p>
+<figure class="tour"><div class="tour-picture"><img class="look-light" src="img/tree-pinned.webp?v=c1b73a266e" alt="The folder tree scrolled down, with maya pinned at the top and a button reading Views near the bottom" width="1000" height="676" loading="lazy" decoding="async"><img class="look-dark" src="img/tree-pinned-dark.webp?v=eb3fb5bc03" alt="The folder tree scrolled down, with maya pinned at the top and a button reading Views near the bottom" width="1000" height="676" loading="lazy" decoding="async"><button class="pin" type="button" style="left:6.5%;top:14%" data-spot="0" aria-label="1: Pin Parent Folders While Scrolling">1</button><button class="pin" type="button" style="left:21.5%;top:80%" data-spot="1" aria-label="2: Button Back to Your Folder">2</button></div><ol class="tour-legend"><li data-spot="0"><span class="pin-number">1</span><div><strong>Pin Parent Folders While Scrolling</strong> The parent folder stays at the top when you scroll.</div></li><li data-spot="1"><span class="pin-number">2</span><div><strong>Button Back to Your Folder</strong> When you scroll away from your current folder, click this button to go back to it.</div></li></ol></figure>
+
+        <a class="next-page" href="tabs.html"><span>Next</span>Tabs, Panes & Windows →</a>
       </article>
     </div>
   </main>
 
   <footer class="site-footer">
     <div class="footer-inner">
-      <p><img src="icon.svg" alt="" width="20" height="20"> Browsey is a fast, native file browser and professional photo viewer for macOS 26 and Apple silicon. Free to use, all rights reserved.</p>
+      <p><img src="icon.svg" alt="" width="20" height="20"> Browsey is a fast file browser and photo viewer for macOS 26 and Apple silicon. Free to use, all rights reserved.</p>
       <ul>
         <li><a href="https://github.com/mdemirhan/browsey/releases/latest/download/Browsey-arm64.dmg">Download</a></li>
         <li><a href="https://github.com/mdemirhan/browsey/issues">Report an issue</a></li>

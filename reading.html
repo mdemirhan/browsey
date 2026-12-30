@@ -3,19 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Reading and editing files · Browsey Help</title>
-  <meta name="description" content="Code, Markdown, HTML, CSV, JSON, PDFs, Office files and media open right in the pane. Step through a folder, follow the selection in the other pane, and make a quick edit without leaving.">
+  <title>Documents, code and media · Browsey Help</title>
+  <meta name="description" content="Read documents and edit text files without opening another app.">
   <meta name="color-scheme" content="light dark">
   <script>try { var theme = localStorage.getItem("theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch (error) {}</script>
   <link rel="canonical" href="https://browsey.app/reading.html">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Reading and editing files · Browsey Help">
-  <meta property="og:description" content="Code, Markdown, HTML, CSV, JSON, PDFs, Office files and media open right in the pane. Step through a folder, follow the selection in the other pane, and make a quick edit without leaving.">
+  <meta property="og:title" content="Documents, code and media · Browsey Help">
+  <meta property="og:description" content="Read documents and edit text files without opening another app.">
   <meta property="og:url" content="https://browsey.app/reading.html">
-  <meta property="og:image" content="https://browsey.app/img/two-panes.webp?v=7fe4cf4f0c">
+  <meta property="og:image" content="https://browsey.app/img/window.webp?v=7ae59a85b6">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=d8aece6100">
-  <script src="site.js?v=d8aece6100" defer></script>
+  <link rel="stylesheet" href="style.css?v=1d5d58be4b">
+  <script src="site.js?v=1d5d58be4b" defer></script>
 </head>
 <body class="layout-guide">
   <a class="skip" href="#content">Skip to content</a>
@@ -26,7 +26,7 @@
         <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
       </button>
       <nav class="site-nav" id="site-nav" aria-label="Site">
-        <a href="./#guides" aria-current="page">Guides</a><a href="features.html">All Features</a><a href="whats-new.html">What's New</a>
+        <a href="./#what-you-can-do">Common Tasks</a><a href="./#guide" aria-current="page">Guide</a><a href="whats-new.html">What's New</a>
         <form class="search" role="search" hidden>
           <input type="search" placeholder="Search the guide" aria-label="Search the guide" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
           <div class="search-results" id="search-results" role="listbox" hidden></div>
@@ -39,87 +39,76 @@
 
   <main id="content">
     <div class="page-head">
-      <h1>Reading and editing files</h1>
-      <p class="lead">Code, Markdown, HTML, CSV, JSON, PDFs, Office files and media open right in the pane. Step through a folder, follow the selection in the other pane, and make a quick edit without leaving.</p>
+      <h1>Documents, code and media</h1>
+      <p class="lead">Read documents and edit text files without opening another app.</p>
     </div>
     <div class="page-body">
-      <nav class="sidebar" aria-label="Guides"><button class="sidebar-toggle" type="button" aria-expanded="false">All guides</button><ul class="guide-list"><li><a href="getting-started.html">Getting Started</a></li><li><a href="finding-files.html">Finding Files</a></li><li><a href="sidebar.html">Sidebar & Tree</a></li><li><a href="copy-and-move.html">Copying & Moving</a></li><li><a href="tabs.html">Tabs & Panes</a></li><li><a href="views.html">Views</a></li><li><a href="photos.html">Photos</a></li><li><a href="culling.html">Culling a Shoot</a></li><li class="current"><a href="reading.html" aria-current="page">Reading Files</a><ul class="toc"><li><a href="#open-a-file-in-the-pane">Open a file in the pane</a></li><li><a href="#code-and-text">Code and text</a></li><li><a href="#follow">Follow the selection in the other pane</a></li><li><a href="#markdown">Markdown</a></li><li><a href="#html-svg-csv-and-json">HTML, SVG, CSV and JSON</a></li><li><a href="#pdfs-office-files-and-media">PDFs, Office files and media</a></li><li><a href="#everything-else">Everything else</a></li></ul></li><li><a href="renaming.html">Rename & Convert</a></li><li><a href="sizes.html">Sizes & Info</a></li><li><a href="keys.html">Keys & Settings</a></li><li><a href="features.html">All Features</a></li><li><a href="whats-new.html">What's New</a></li></ul></nav>
+      <nav class="sidebar" aria-label="Guides"><button class="sidebar-toggle" type="button" aria-expanded="false">All guides</button><div class="guide-groups"><p class="guide-group">Common tasks</p><ul class="guide-list"><li><a href="preview.html">Instead of Preview</a></li><li><a href="tidy.html">Free Up Space</a></li><li><a href="compare.html">Compare Folders</a></li><li><a href="collect.html">Collect Files</a></li><li><a href="culling.html">Pick the Best Photos</a></li><li><a href="code.html">Read & Edit Code</a></li></ul><p class="guide-group">Basics</p><ul class="guide-list"><li><a href="getting-started.html">Getting Started</a></li><li><a href="switching.html">From Finder or Windows</a></li><li><a href="sidebar.html">Sidebar & Folder Tree</a></li><li><a href="tabs.html">Tabs, Panes & Windows</a></li><li><a href="views.html">Views</a></li><li><a href="keys.html">Shortcuts & Settings</a></li></ul><p class="guide-group">Working with files</p><ul class="guide-list"><li><a href="finding-files.html">Finding Files</a></li><li><a href="copy-and-move.html">Copying, Moving & Deleting</a></li><li><a href="safety.html">Protecting Your Files</a></li><li><a href="new-files.html">New Files & Folders</a></li><li><a href="renaming.html">Renaming</a></li><li><a href="archives.html">Zip Files & Archives</a></li><li><a href="sizes.html">File & Folder Sizes</a></li><li><a href="info.html">File Info & Tags</a></li><li><a href="clouds.html">Cloud Drives</a></li></ul><p class="guide-group">Photos and documents</p><ul class="guide-list"><li><a href="viewer.html">The Viewer</a></li><li><a href="photos.html">Photos & RAWs</a></li><li class="current"><a href="reading.html" aria-current="page">Documents, Code & Media</a><ul class="toc"><li><a href="#open-a-file-in-the-pane">View a file</a></li><li><a href="#follow">Show the selected file in the other pane</a></li><li><a href="#pdfs-office-files-and-media">PDFs, Office files and movies</a></li><li><a href="#code-and-text">Code and text</a></li><li><a href="#markdown">Markdown</a></li><li><a href="#html-svg-csv-and-json">HTML, SVG, CSV and JSON</a></li><li><a href="#everything-else">Everything else</a></li></ul></li><li><a href="convert.html">Converting Images</a></li></ul><p class="guide-group">Releases</p><ul class="guide-list"><li><a href="whats-new.html">What's New</a></li></ul></div></nav>
       <article class="prose">
-        <h2 id="open-a-file-in-the-pane">Open a file in the pane</h2>
-<p>Select a file and press <kbd>Space</kbd>. The pane shows it large in the Viewer, with the folder in a filmstrip under it. <kbd>→</kbd> and <kbd>←</kbd> step through the folder, and <kbd>Esc</kbd> goes back to the view you were in.</p>
-<p><kbd>⌘6</kbd> makes the Viewer the pane's view. At first, opening a folder from the Viewer keeps it open, and going to a folder another way closes it. To change this, choose Only from the Viewer, Always or Never in Settings → Viewer ▸ Keep the Viewer open in another folder. <a href="views.html#the-viewer">More on the Viewer</a></p>
-<figure class="switcher"><div class="switcher-tabs" role="tablist" aria-label="Kinds of file"><button role="tab" type="button" id="switcher-5-tab-0" aria-controls="switcher-5-panel-0" aria-selected="true" tabindex="0">Code</button><button role="tab" type="button" id="switcher-5-tab-1" aria-controls="switcher-5-panel-1" aria-selected="false" tabindex="-1">Markdown</button><button role="tab" type="button" id="switcher-5-tab-2" aria-controls="switcher-5-panel-2" aria-selected="false" tabindex="-1">PDF</button></div><div class="switcher-panels"><div role="tabpanel" id="switcher-5-panel-0" aria-labelledby="switcher-5-tab-0"><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/viewer.webp?v=7b91f14930" alt="A components folder on the left with TripCard.swift selected, and its code highlighted in the other pane" width="900" height="566" loading="lazy" decoding="async"><img class="look-dark" src="img/viewer-dark.webp?v=29f11eb661" alt="A components folder on the left with TripCard.swift selected, and its code highlighted in the other pane" width="900" height="566" loading="lazy" decoding="async"></button><p class="switcher-caption">Code highlighted for its language.</p></div><div role="tabpanel" id="switcher-5-panel-1" aria-labelledby="switcher-5-tab-1" hidden><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/markdown-pane.webp?v=1eb91b2456" alt="A project folder on the left with README.md selected, and the Markdown rendered in the right pane with headings, a tip in a colored box, a list and a table" width="900" height="566" loading="lazy" decoding="async"><img class="look-dark" src="img/markdown-pane-dark.webp?v=6c87ced3ec" alt="A project folder on the left with README.md selected, and the Markdown rendered in the right pane with headings, a tip in a colored box, a list and a table" width="900" height="566" loading="lazy" decoding="async"></button><p class="switcher-caption">Markdown rendered, its links working.</p></div><div role="tabpanel" id="switcher-5-panel-2" aria-labelledby="switcher-5-tab-2" hidden><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/viewer-pdf.webp?v=a44aaa5018" alt="A two-page PDF field guide open in the Viewer, its text and a small photo of a headland, fitted to the pane's width" width="1000" height="660" loading="lazy" decoding="async"><img class="look-dark" src="img/viewer-pdf-dark.webp?v=b5c4387da4" alt="A two-page PDF field guide open in the Viewer, its text and a small photo of a headland, fitted to the pane's width" width="1000" height="660" loading="lazy" decoding="async"></button><p class="switcher-caption">A PDF, ready to scroll, search and zoom.</p></div></div></figure>
-<aside class="note"><p><strong>Quick Look is still there</strong> on <kbd>⌘Y</kbd>, and Settings → Shortcuts can give it <kbd>Space</kbd>.</p></aside>
+        <h2 id="open-a-file-in-the-pane">View a file</h2>
+<p>Select a file and press <kbd>Space</kbd>. Press <kbd>→</kbd> to see the next one, and <kbd>Esc</kbd> to go back. Click the tabs to see some examples:</p>
+<figure class="switcher"><div class="switcher-tabs" role="tablist" aria-label="Kinds of file"><button role="tab" type="button" id="switcher-7-tab-0" aria-controls="switcher-7-panel-0" aria-selected="true" tabindex="0">PDF</button><button role="tab" type="button" id="switcher-7-tab-1" aria-controls="switcher-7-panel-1" aria-selected="false" tabindex="-1">Table</button><button role="tab" type="button" id="switcher-7-tab-2" aria-controls="switcher-7-panel-2" aria-selected="false" tabindex="-1">Markdown</button><button role="tab" type="button" id="switcher-7-tab-3" aria-controls="switcher-7-panel-3" aria-selected="false" tabindex="-1">Code</button></div><div class="switcher-panels"><div role="tabpanel" id="switcher-7-panel-0" aria-labelledby="switcher-7-tab-0"><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/preview-pdf.webp?v=617d7570f5" alt="A cruise booking, a PDF, in the Viewer with the trip's other files in the filmstrip" width="1000" height="706" loading="lazy" decoding="async"><img class="look-dark" src="img/preview-pdf-dark.webp?v=4172928e74" alt="A cruise booking, a PDF, in the Viewer with the trip's other files in the filmstrip" width="1000" height="706" loading="lazy" decoding="async"></button><p class="switcher-caption">Read a whole PDF, and search its text.</p></div><div role="tabpanel" id="switcher-7-panel-1" aria-labelledby="switcher-7-tab-1" hidden><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/preview-table.webp?v=44b0d739b9" alt="A trip's budget, a CSV file, shown as a table" width="1000" height="706" loading="lazy" decoding="async"><img class="look-dark" src="img/preview-table-dark.webp?v=57914054e6" alt="A trip's budget, a CSV file, shown as a table" width="1000" height="706" loading="lazy" decoding="async"></button><p class="switcher-caption">CSV files open as a table.</p></div><div role="tabpanel" id="switcher-7-panel-2" aria-labelledby="switcher-7-tab-2" hidden><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/markdown-pane.webp?v=7dc2084df2" alt="A project folder on the left with README.md selected, and the Markdown rendered in the right pane with headings, a tip in a colored box, a list and a table" width="1000" height="706" loading="lazy" decoding="async"><img class="look-dark" src="img/markdown-pane-dark.webp?v=5a1d2f71bd" alt="A project folder on the left with README.md selected, and the Markdown rendered in the right pane with headings, a tip in a colored box, a list and a table" width="1000" height="706" loading="lazy" decoding="async"></button><p class="switcher-caption">Markdown files open formatted.</p></div><div role="tabpanel" id="switcher-7-panel-3" aria-labelledby="switcher-7-tab-3" hidden><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/viewer.webp?v=13e27b7b6b" alt="A folder of Swift files on the left with TripCard.swift selected, and its code highlighted in the other pane" width="1000" height="706" loading="lazy" decoding="async"><img class="look-dark" src="img/viewer-dark.webp?v=2bd407d192" alt="A folder of Swift files on the left with TripCard.swift selected, and its code highlighted in the other pane" width="1000" height="706" loading="lazy" decoding="async"></button><p class="switcher-caption">Code opens in color.</p></div></div></figure>
+<p>To use Quick Look instead, press <kbd>⌘Y</kbd>.</p>
 
-<h2 id="code-and-text">Code and text</h2>
-<ul>
-  <li><strong>Highlighted for dozens of languages and formats.</strong> A line longer than 20,000 characters, as in a minified file, is shown without colors and gets no automatic indent after a bracket, so typing in it stays quick.</li>
-  <li><strong>Make a quick fix.</strong> Press <kbd>Return</kbd> to edit, and <kbd>⌘S</kbd> to save, without holding up the app on a slow network share. <kbd>Esc</kbd> goes back to reading. The next file opens the way you left the last, reading or editing.</li>
-  <li><strong>Typing keeps your place.</strong> <kbd>Return</kbd> keeps the line's indent and continues a list of bullets, numbers or checkboxes, or a <code>&gt;</code> quote. <kbd>Return</kbd> on an empty item ends the list. In code, a line after <code>{</code>, <code>[</code> or <code>(</code>, or after <code>:</code> in Python and YAML, is a level deeper. <kbd>Tab</kbd> and <kbd>⇧Tab</kbd> indent and outdent the selected lines, or nest a list item. <kbd>⌥Return</kbd> is a plain new line.</li>
-  <li><strong>The ⋯ menu</strong> has Find (<kbd>⌘F</kbd>), the theme, the text size, line wrapping and line numbers. The size, wrapping and line numbers are each pane's own, so two panes can show text two ways.</li>
-  <li><strong>For bigger edits</strong>, <kbd>⇧⌘E</kbd> opens the file in your own text editor.</li>
-</ul>
+<h2 id="follow">Show the selected file in the other pane</h2>
+<p>Select a file and press <kbd>⌥⌘↓</kbd>. When you select another file, the other pane shows that one. To stop this, turn off <strong>Follow</strong> at the top of the other pane. For more, see <a href="code.html">Preview code and documents</a>.</p>
 
-<h2 id="follow">Follow the selection in the other pane</h2>
-<p>Select a file and press <kbd>⌥⌘↓</kbd>. The other pane shows it in its Viewer with <strong>Follow</strong> on: as you move through the list, the other pane shows each file in turn. Follow is a button in the Viewer's bar whenever there are two panes.</p>
-<figure class="clip" id="clip-4" aria-label="Following the selection in the other pane"><div class="clip-frames"><div class="clip-frame current" data-caption="Select a file."><img class="look-light" src="img/clip-follow-1.webp?v=97919f7511" alt="The components folder in List view with TripCard.swift selected" width="1000" height="629" loading="lazy" decoding="async"><img class="look-dark" src="img/clip-follow-1-dark.webp?v=1e80821c85" alt="The components folder in List view with TripCard.swift selected" width="1000" height="629" loading="lazy" decoding="async"></div><div class="clip-frame" data-caption="⌥⌘↓ shows it in the other pane, with Follow on."><img class="look-light" src="img/clip-follow-2.webp?v=2e534060d7" alt="The list narrowed on the left, and TripCard.swift's code in the Viewer on the right, Follow checked in its bar" width="1000" height="629" loading="lazy" decoding="async"><img class="look-dark" src="img/clip-follow-2-dark.webp?v=e9234f9cb8" alt="The list narrowed on the left, and TripCard.swift's code in the Viewer on the right, Follow checked in its bar" width="1000" height="629" loading="lazy" decoding="async"></div><div class="clip-frame" data-caption="Select another file, and the other pane shows it."><img class="look-light" src="img/clip-follow-3.webp?v=98014c4cb3" alt="TripList.swift selected on the left, and its code on the right" width="1000" height="629" loading="lazy" decoding="async"><img class="look-dark" src="img/clip-follow-3-dark.webp?v=f4be71f58f" alt="TripList.swift selected on the left, and its code on the right" width="1000" height="629" loading="lazy" decoding="async"></div><div class="clip-frame" data-caption="Each file you select shows in turn."><img class="look-light" src="img/clip-follow-4.webp?v=85165f4482" alt="TripMap.swift selected on the left, and its code on the right" width="1000" height="629" loading="lazy" decoding="async"><img class="look-dark" src="img/clip-follow-4-dark.webp?v=928cfc3169" alt="TripMap.swift selected on the left, and its code on the right" width="1000" height="629" loading="lazy" decoding="async"></div></div><div class="clip-controls"><button type="button" class="clip-play" aria-label="Play">▶</button><div class="clip-dots"><button type="button" class="clip-dot" aria-label="Step 1 of 4" aria-current="step"></button><button type="button" class="clip-dot" aria-label="Step 2 of 4"></button><button type="button" class="clip-dot" aria-label="Step 3 of 4"></button><button type="button" class="clip-dot" aria-label="Step 4 of 4"></button></div></div><figcaption class="clip-caption" aria-live="polite">Select a file.</figcaption></figure>
-
-<h2 id="markdown">Markdown</h2>
-<ul>
-  <li>Links work: to local files, to headings in the document, and to web pages, which open in your browser. A link that opens another app (not a web page or an email address) asks first.</li>
-  <li>Images on your disk show in place. Images on the web are never fetched, for your privacy.</li>
-  <li><strong>Notes and warnings</strong> written the way GitHub has them, such as <code>&gt; [!NOTE]</code> or <code>&gt; [!WARNING]</code>, show as colored boxes. Footnotes work too.</li>
-  <li><strong>HTML in a README</strong> shows as it does on GitHub: tables, centered headings, pictures at their set size, keys, and links. Click a <code>&lt;details&gt;</code> section's title to open or close it. Comments are hidden, and scripts and forms are left out.</li>
-  <li><strong>Pictures made for light or dark</strong> follow the Viewer's theme, so a README's logo is the right one on either.</li>
-  <li><strong>Wide tables and code</strong> scroll sideways in their own box, and the text around them stays in the pane.</li>
-  <li>Details at the top of a file between two <code>---</code> lines, such as a title and a date, show as a small card.</li>
-  <li>Task lists show their boxes, ticked or not. Tick them in the source.</li>
-  <li><kbd>Return</kbd> switches to editing at the line you're reading. <kbd>Esc</kbd> goes back to the Preview, with the line you were editing still in view.</li>
-  <li><strong>Source</strong> or <strong>Preview</strong> in the bar stays with the pane: the next Markdown file opens the same way.</li>
-</ul>
-
-<h2 id="html-svg-csv-and-json">HTML, SVG, CSV and JSON</h2>
-<p>These also open in <strong>Preview</strong>, with <strong>Source</strong> a click away in the bar. Markdown, HTML, SVG, CSV and JSON share that choice, so the next of any of them opens the same way.</p>
-<ul>
-  <li><strong>HTML</strong> shows as a browser draws it, with the style sheets and pictures beside it. Nothing is fetched from the web and the page's scripts don't run. Links open local files here and web pages in your browser.</li>
-  <li><strong>SVG</strong> drawings fit the pane. Zoom them with <kbd>⌘+</kbd> and <kbd>⌘−</kbd>, <kbd>⌘0</kbd> for their own size, and <kbd>⌘9</kbd> to fit.</li>
-  <li><strong>CSV and TSV</strong> files are tables, the first row as the column titles. <kbd>⌘C</kbd> copies the selected rows, ready to paste into a spreadsheet, and <kbd>⌥→</kbd> and <kbd>⌥←</kbd> scroll a wide table a column at a time.</li>
-  <li><strong>JSON</strong>, with JSONC, JSON5 and JSON Lines, is a tree in the file's own order: click a triangle, or press <kbd>⌥→</kbd> and <kbd>⌥←</kbd>, to open and close items. <kbd>⌘C</kbd> copies the selected rows as JSON, with their names. If the JSON has a mistake, the Preview says the line and column.</li>
-  <li>In a table or a tree, <kbd>⌃D</kbd> and <kbd>⌃U</kbd>, <kbd>Page Up</kbd> and <kbd>Page Down</kbd>, <kbd>Home</kbd> and <kbd>End</kbd> move the selected row. With nothing selected they scroll.</li>
-  <li><kbd>Return</kbd> edits the source and <kbd>Esc</kbd> shows your edits in the Preview, saved or not. <kbd>⌘F</kbd> finds in the page, the table or the tree.</li>
-</ul>
-
-<h2 id="pdfs-office-files-and-media">PDFs, Office files and media</h2>
+<h2 id="pdfs-office-files-and-media">PDFs, Office files and movies</h2>
 <table class="wrap">
   <thead><tr><th>Keys</th><th>What they do</th></tr></thead>
   <tbody>
-    <tr><td><kbd>⌘F</kbd></td><td>Find, with every match highlighted, in text, PDFs, Office files and others</td></tr>
+    <tr><td><kbd>⌘F</kbd></td><td>Find text</td></tr>
     <tr><td><kbd>⌥⌘G</kbd></td><td>Go to a page</td></tr>
-    <tr><td><kbd>⌘+</kbd> <kbd>⌘−</kbd> <kbd>⌘0</kbd> <kbd>⌘9</kbd></td><td>Zoom in, out, to 100%, and to fit</td></tr>
-    <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>The previous and next slide of a presentation</td></tr>
-    <tr><td><kbd>Space</kbd></td><td>Play or pause a movie or a sound (if you mute one, the next plays muted too)</td></tr>
-    <tr><td><kbd>⌥←</kbd> <kbd>⌥→</kbd></td><td>Pan a wide page, or seek five seconds in a movie</td></tr>
+    <tr><td><kbd>⌘+</kbd> <kbd>⌘−</kbd></td><td>Zoom in or out</td></tr>
+    <tr><td><kbd>⌘0</kbd> <kbd>⌘9</kbd></td><td>Show at 100%, or fit the window</td></tr>
+    <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Previous or next slide in a presentation</td></tr>
+    <tr><td><kbd>Space</kbd></td><td>Play or pause a movie or sound</td></tr>
+    <tr><td><kbd>⌥←</kbd> <kbd>⌥→</kbd></td><td>Go back or forward five seconds in a movie, or scroll a wide page sideways</td></tr>
   </tbody>
 </table>
-<p>Text can be selected and copied from PDFs and Word files. Spreadsheets and Keynote documents can be read but not selected or copied from.</p>
+<p>You can copy text from PDFs and Word files, but not from spreadsheets or Keynote files.</p>
 
-<h2 id="everything-else">Everything else</h2>
-<p>Apps, installers, disk images, archives and aliases show a card with their icon, the details that matter and one button, such as Open or Extract, so stepping through a folder never skips a file. <kbd>⌘O</kbd> opens the file shown in its own app.</p>
+<h2 id="code-and-text">Code and text</h2>
 <ul>
-  <li><strong>See a few together.</strong> Select several files and press <kbd>Space</kbd> to see them side by side, up to twelve at a time. <a href="photos.html#see-several-at-once">See several at once</a></li>
-  <li><strong>Folders too.</strong> Folders are in the filmstrip, and opening one goes inside it.</li>
-  <li><strong>Right-click</strong> anywhere in the Viewer for the same menu a list has.</li>
-  <li><strong>Choose what a double-click does.</strong> At first, a double-click opens a file in its app in Icons, List and Compact List, and shows it in the Viewer in Preview Grid and Preview Rows. <kbd>Return</kbd> renames in every view. Settings → Files ▸ Opening Files changes each of these, for the file views and the preview views apart. <kbd>⌥</kbd>-double-click does the other one, once.</li>
+  <li><strong>Edit a file:</strong> in the Viewer, press <kbd>Return</kbd> to edit, <kbd>⌘S</kbd> to save and <kbd>Esc</kbd> to stop editing.</li>
+  <li><strong>Edit in another app:</strong> press <kbd>⇧⌘E</kbd>. Choose the app in Settings → Files.</li>
+  <li><strong>Change how text looks:</strong> use the ⋯ menu to choose a theme, the text size, line wrapping and line numbers.</li>
+  <li><strong>Change the language:</strong> if the colors are wrong, choose the right language in the ⋯ menu.</li>
+  <li><strong>Indent lines:</strong> press <kbd>Tab</kbd> or <kbd>⇧Tab</kbd>.</li>
+  <li><strong>Very large files:</strong> Browsey shows text files up to 50 MB.</li>
 </ul>
 
-        <a class="next-page" href="renaming.html"><span>Next</span>Rename & Convert →</a>
+<h2 id="markdown">Markdown</h2>
+<p>Markdown files look as they do on GitHub, with tables, task lists, footnotes, notes and pictures. Click <strong>Source</strong> to see the text, and <strong>Preview</strong> to see it formatted.</p>
+<ul>
+  <li><strong>Links</strong> to other files open in Browsey. Links to websites open in your browser.</li>
+  <li><strong>Pictures from the web</strong> don't show, to protect your privacy.</li>
+</ul>
+
+<h2 id="html-svg-csv-and-json">HTML, SVG, CSV and JSON</h2>
+<p>Click <strong>Source</strong> or <strong>Preview</strong> to change how you see these files.</p>
+<table class="wrap">
+  <thead><tr><th>File</th><th>In Preview</th></tr></thead>
+  <tbody>
+    <tr><td><strong>HTML</strong></td><td>A web page. Scripts don't run, and nothing is loaded from the web.</td></tr>
+    <tr><td><strong>SVG</strong></td><td>A drawing you can zoom</td></tr>
+    <tr><td><strong>CSV, TSV</strong></td><td>A table. The first row is shown as column titles. Select rows and press <kbd>⌘C</kbd> to copy them.</td></tr>
+    <tr><td><strong>JSON</strong></td><td>A tree of items you can expand and collapse. If there is a mistake in the file, Browsey shows where it is.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="everything-else">Everything else</h2>
+<p>For apps, disk images, archives and other files, Browsey shows the icon, some details and a button such as Open or Extract. Press <kbd>⌘O</kbd> to open a file in its own app.</p>
+<p>To choose what a double-click does, go to Settings → Files → Opening Files. There you can also make <kbd>Space</kbd> go into a folder instead of showing it in the Viewer.</p>
+
+        <a class="next-page" href="convert.html"><span>Next</span>Converting Images →</a>
       </article>
     </div>
   </main>
 
   <footer class="site-footer">
     <div class="footer-inner">
-      <p><img src="icon.svg" alt="" width="20" height="20"> Browsey is a fast, native file browser and professional photo viewer for macOS 26 and Apple silicon. Free to use, all rights reserved.</p>
+      <p><img src="icon.svg" alt="" width="20" height="20"> Browsey is a fast file browser and photo viewer for macOS 26 and Apple silicon. Free to use, all rights reserved.</p>
       <ul>
         <li><a href="https://github.com/mdemirhan/browsey/releases/latest/download/Browsey-arm64.dmg">Download</a></li>
         <li><a href="https://github.com/mdemirhan/browsey/issues">Report an issue</a></li>

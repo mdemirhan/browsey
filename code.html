@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Read and edit code · Browsey Help</title>
+  <meta name="description" content="Look through a project and edit its files without opening an editor.">
+  <meta name="color-scheme" content="light dark">
+  <script>try { var theme = localStorage.getItem("theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch (error) {}</script>
+  <link rel="canonical" href="https://browsey.app/code.html">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Read and edit code · Browsey Help">
+  <meta property="og:description" content="Look through a project and edit its files without opening an editor.">
+  <meta property="og:url" content="https://browsey.app/code.html">
+  <meta property="og:image" content="https://browsey.app/img/window.webp?v=7ae59a85b6">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css?v=1d5d58be4b">
+  <script src="site.js?v=1d5d58be4b" defer></script>
+</head>
+<body class="layout-guide">
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="./"><img src="icon.svg" alt="" width="28" height="28"><span>Browsey</span></a>
+      <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu">
+        <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+      <nav class="site-nav" id="site-nav" aria-label="Site">
+        <a href="./#what-you-can-do" aria-current="page">Common Tasks</a><a href="./#guide">Guide</a><a href="whats-new.html">What's New</a>
+        <form class="search" role="search" hidden>
+          <input type="search" placeholder="Search the guide" aria-label="Search the guide" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
+          <div class="search-results" id="search-results" role="listbox" hidden></div>
+        </form>
+        <div class="theme-switch" role="group" aria-label="Appearance" hidden><button type="button" data-theme-choice="auto" aria-pressed="false" aria-label="Auto: as your Mac is set" title="Auto: as your Mac is set"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="10" rx="1.5"/><path d="M7 16.5h6M10 13.5v3"/></svg></button><button type="button" data-theme-choice="light" aria-pressed="false" aria-label="Light" title="Light"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.5"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M4.3 15.7l1.4-1.4M14.3 5.7l1.4-1.4"/></svg></button><button type="button" data-theme-choice="dark" aria-pressed="false" aria-label="Dark" title="Dark"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 12.5A6.5 6.5 0 0 1 7.5 4a6.5 6.5 0 1 0 8.5 8.5z"/></svg></button></div>
+        <a class="download" href="https://github.com/mdemirhan/browsey/releases/latest/download/Browsey-arm64.dmg">Download</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="content">
+    <div class="page-head">
+      <h1>Read and edit code</h1>
+      <p class="lead">Look through a project and edit its files without opening an editor.</p>
+    </div>
+    <div class="page-body">
+      <nav class="sidebar" aria-label="Guides"><button class="sidebar-toggle" type="button" aria-expanded="false">All guides</button><div class="guide-groups"><p class="guide-group">Common tasks</p><ul class="guide-list"><li><a href="preview.html">Instead of Preview</a></li><li><a href="tidy.html">Free Up Space</a></li><li><a href="compare.html">Compare Folders</a></li><li><a href="collect.html">Collect Files</a></li><li><a href="culling.html">Pick the Best Photos</a></li><li class="current"><a href="code.html" aria-current="page">Read & Edit Code</a><ul class="toc"><li><a href="#save-this-layout">Save this layout</a></li><li><a href="#find-a-file">Find a file</a></li><li><a href="#read-markdown-files">Read Markdown files</a></li><li><a href="#edit-a-file">Edit a file</a></li></ul></li></ul><p class="guide-group">Basics</p><ul class="guide-list"><li><a href="getting-started.html">Getting Started</a></li><li><a href="switching.html">From Finder or Windows</a></li><li><a href="sidebar.html">Sidebar & Folder Tree</a></li><li><a href="tabs.html">Tabs, Panes & Windows</a></li><li><a href="views.html">Views</a></li><li><a href="keys.html">Shortcuts & Settings</a></li></ul><p class="guide-group">Working with files</p><ul class="guide-list"><li><a href="finding-files.html">Finding Files</a></li><li><a href="copy-and-move.html">Copying, Moving & Deleting</a></li><li><a href="safety.html">Protecting Your Files</a></li><li><a href="new-files.html">New Files & Folders</a></li><li><a href="renaming.html">Renaming</a></li><li><a href="archives.html">Zip Files & Archives</a></li><li><a href="sizes.html">File & Folder Sizes</a></li><li><a href="info.html">File Info & Tags</a></li><li><a href="clouds.html">Cloud Drives</a></li></ul><p class="guide-group">Photos and documents</p><ul class="guide-list"><li><a href="viewer.html">The Viewer</a></li><li><a href="photos.html">Photos & RAWs</a></li><li><a href="reading.html">Documents, Code & Media</a></li><li><a href="convert.html">Converting Images</a></li></ul><p class="guide-group">Releases</p><ul class="guide-list"><li><a href="whats-new.html">What's New</a></li></ul></div></nav>
+      <article class="prose">
+        <p>Select a file and press <kbd>⌥⌘↓</kbd> to open it in the other pane. Select another file in the list, and the pane shows that one. To stop this, turn off <strong>Follow</strong> above the file.</p>
+<figure class="clip" id="clip-1" aria-label="Previewing files in a project"><div class="clip-stage"><div class="clip-frames"><div class="clip-frame current" data-caption="Select a file in the list."><img class="look-light" src="img/clip-follow-1.webp?v=37f1f310c2" alt="A folder of Swift files in List view with TripCard.swift selected" width="1000" height="706" loading="lazy" decoding="async"><img class="look-dark" src="img/clip-follow-1-dark.webp?v=97a7f4706d" alt="A folder of Swift files in List view with TripCard.swift selected" width="1000" height="706" loading="lazy" decoding="async"></div><div class="clip-frame" data-caption="Press ⌥⌘↓ to show it in the other pane."><img class="look-light" src="img/viewer.webp?v=13e27b7b6b" alt="The list on the left with TripCard.swift selected, and its code, highlighted, in the other pane" width="1000" height="706" loading="lazy" decoding="async"><img class="look-dark" src="img/viewer-dark.webp?v=2bd407d192" alt="The list on the left with TripCard.swift selected, and its code, highlighted, in the other pane" width="1000" height="706" loading="lazy" decoding="async"></div><div class="clip-frame" data-caption="Press ↓ to see the next file."><img class="look-light" src="img/clip-follow-3.webp?v=0141978159" alt="TripHeader.swift, the next file, selected in the list, and its code in the other pane" width="1000" height="706" loading="lazy" decoding="async"><img class="look-dark" src="img/clip-follow-3-dark.webp?v=ae0f9cb50f" alt="TripHeader.swift, the next file, selected in the list, and its code in the other pane" width="1000" height="706" loading="lazy" decoding="async"></div></div><button type="button" class="clip-arrow previous" aria-label="Previous picture"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" class="clip-arrow next" aria-label="Next picture"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div><div class="clip-controls"><button type="button" class="clip-play" aria-label="Play">▶</button><div class="clip-dots"><button type="button" class="clip-dot" aria-label="Step 1 of 3" aria-current="step"></button><button type="button" class="clip-dot" aria-label="Step 2 of 3"></button><button type="button" class="clip-dot" aria-label="Step 3 of 3"></button></div></div><figcaption class="clip-caption" aria-live="polite">Select a file in the list.</figcaption></figure>
+
+<h2 id="save-this-layout">Save this layout</h2>
+<ol class="steps">
+  <li><strong>Set up the two panes</strong> Put the list on the left and the file on the right. Drag the divider to the size you want.</li>
+  <li><strong>Save it</strong> Choose Layout ▸ Save Tab View and enter a name. Check Divider to save its position. Leave Folder unchecked to use the layout with any project.</li>
+  <li><strong>Use it again</strong> Press <kbd>⌥⌘1</kbd> to <kbd>⌥⌘5</kbd> for your first five tab views.</li>
+</ol>
+<figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/tab-view.webp?v=4f2e1c7b08" alt="The Tab View Options sheet saving a tab as Code review, with Panes and Divider checked" width="1000" height="653" loading="lazy" decoding="async"><img class="look-dark" src="img/tab-view-dark.webp?v=6425fc61da" alt="The Tab View Options sheet saving a tab as Code review, with Panes and Divider checked" width="1000" height="653" loading="lazy" decoding="async"></button></figure>
+
+<h2 id="find-a-file">Find a file</h2>
+<table class="wrap">
+  <thead><tr><th>You know</th><th>Do this</th></tr></thead>
+  <tbody>
+    <tr><td>A few letters of a folder's name</td><td><kbd>⌘K</kbd>, type them, and press <kbd>Return</kbd></td></tr>
+    <tr><td>A few letters of a file's name in this folder</td><td>Type them: <em>trti</em> finds TripTimeline</td></tr>
+    <tr><td>Part of its name, but not its folder</td><td><kbd>⌘F</kbd> and type the name</td></tr>
+    <tr><td>Its type, or the date it was changed</td><td>Search with conditions: <code>trip ext:swift modified:7d</code></td></tr>
+  </tbody>
+</table>
+<figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/advanced-search.webp?v=12eaaa75cc" alt="The Advanced Search sheet with a query for Swift and JSON files changed in 30 days, skipping the fixtures folder, and what it finds in plain words under it" width="1000" height="653" loading="lazy" decoding="async"><img class="look-dark" src="img/advanced-search-dark.webp?v=24f4dd94a3" alt="The Advanced Search sheet with a query for Swift and JSON files changed in 30 days, skipping the fixtures folder, and what it finds in plain words under it" width="1000" height="653" loading="lazy" decoding="async"></button><figcaption>Advanced Search (⌥⌘F) explains in words what a search will find.</figcaption></figure>
+<aside class="tip"><p><strong>Skip folders you don't need.</strong> Add <code>skip:node_modules</code> to a search to leave out folders with that name. Search looks at names, types and dates, not at the text inside files.</p></aside>
+
+<h2 id="read-markdown-files">Read Markdown files</h2>
+<p>Browsey shows Markdown files formatted, with tables, task lists, notes and colored code. You can click links to other files in the project.</p>
+<figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/markdown-pane.webp?v=7dc2084df2" alt="A project's files on the left with README.md selected, and the README formatted on the right with a tip, a table and a checklist" width="1000" height="706" loading="lazy" decoding="async"><img class="look-dark" src="img/markdown-pane-dark.webp?v=5a1d2f71bd" alt="A project's files on the left with README.md selected, and the README formatted on the right with a tip, a table and a checklist" width="1000" height="706" loading="lazy" decoding="async"></button></figure>
+<p>JSON files show as a tree, CSV files as a table and SVG files as a drawing. Click Source to see the text. <a href="reading.html">Files Browsey can show</a></p>
+
+<h2 id="edit-a-file">Edit a file</h2>
+<ul>
+  <li><strong>In Browsey:</strong> click the text, then press <kbd>Return</kbd> to edit, <kbd>⌘S</kbd> to save and <kbd>Esc</kbd> to stop editing.</li>
+  <li><strong>In your editor:</strong> press <kbd>⇧⌘E</kbd>. Choose the editor in Settings → Files.</li>
+  <li><strong>In a terminal:</strong> press <kbd>⌥⌘T</kbd> to open a terminal in this folder. Press <kbd>⌥⌘C</kbd> to copy the path of the selected file.</li>
+  <li><strong>Hidden files:</strong> press <kbd>⇧⌘.</kbd> to show files such as <code>.gitignore</code>.</li>
+</ul>
+<p>Browsey has no Git commands, and it can't build or run code.</p>
+
+        <a class="next-page" href="getting-started.html"><span>Next</span>Getting Started →</a>
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <p><img src="icon.svg" alt="" width="20" height="20"> Browsey is a fast file browser and photo viewer for macOS 26 and Apple silicon. Free to use, all rights reserved.</p>
+      <ul>
+        <li><a href="https://github.com/mdemirhan/browsey/releases/latest/download/Browsey-arm64.dmg">Download</a></li>
+        <li><a href="https://github.com/mdemirhan/browsey/issues">Report an issue</a></li>
+        <li><a href="https://github.com/mdemirhan/browsey/blob/main/docs/privacy.md">Privacy</a></li>
+        <li><a href="https://github.com/mdemirhan/browsey/blob/main/LICENSE">License</a></li>
+      </ul>
+    </div>
+  </footer>
+
+  <dialog class="lightbox" aria-label="Screenshot">
+    <form method="dialog"><button class="lightbox-close" aria-label="Close">×</button></form>
+    <img alt="">
+    <p class="lightbox-caption"></p>
+  </dialog>
+</body>
+</html>

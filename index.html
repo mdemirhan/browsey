@@ -4,18 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Browsey: File &amp; Photo Browser for Mac</title>
-  <meta name="description" content="Browsey, the File &amp; Photo Browser for Mac. See everything. Find anything. A fast, native file browser and professional photo viewer for macOS: two panes and a real folder tree, search as you type, a true cut and paste, and RAW viewing with zoom, compare and focus peaking.">
+  <meta name="description" content="Browsey, the File &amp; Photo Browser for Mac. Your files and photos, in one place. Show two folders side by side, search as you type, and view photos and RAWs in the same window.">
   <meta name="color-scheme" content="light dark">
   <script>try { var theme = localStorage.getItem("theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch (error) {}</script>
   <link rel="canonical" href="https://browsey.app/">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Browsey: File &amp; Photo Browser for Mac">
-  <meta property="og:description" content="Browsey, the File &amp; Photo Browser for Mac. See everything. Find anything. A fast, native file browser and professional photo viewer for macOS: two panes and a real folder tree, search as you type, a true cut and paste, and RAW viewing with zoom, compare and focus peaking.">
+  <meta property="og:description" content="Browsey, the File &amp; Photo Browser for Mac. Your files and photos, in one place. Show two folders side by side, search as you type, and view photos and RAWs in the same window.">
   <meta property="og:url" content="https://browsey.app/">
-  <meta property="og:image" content="https://browsey.app/img/two-panes.webp?v=7fe4cf4f0c">
+  <meta property="og:image" content="https://browsey.app/img/window.webp?v=7ae59a85b6">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=d8aece6100">
-  <script src="site.js?v=d8aece6100" defer></script>
+  <link rel="stylesheet" href="style.css?v=1d5d58be4b">
+  <script src="site.js?v=1d5d58be4b" defer></script>
 </head>
 <body class="layout-home">
   <a class="skip" href="#content">Skip to content</a>
@@ -26,7 +26,7 @@
         <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
       </button>
       <nav class="site-nav" id="site-nav" aria-label="Site">
-        <a href="./#guides">Guides</a><a href="features.html">All Features</a><a href="whats-new.html">What's New</a>
+        <a href="./#what-you-can-do">Common Tasks</a><a href="./#guide">Guide</a><a href="whats-new.html">What's New</a>
         <form class="search" role="search" hidden>
           <input type="search" placeholder="Search the guide" aria-label="Search the guide" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
           <div class="search-results" id="search-results" role="listbox" hidden></div>
@@ -40,7 +40,7 @@
   <main id="content">
     <div class="page-head">
       <h1>Home</h1>
-      <p class="lead">Browsey, the File & Photo Browser for Mac. See everything. Find anything. A fast, native file browser and professional photo viewer for macOS: two panes and a real folder tree, search as you type, a true cut and paste, and RAW viewing with zoom, compare and focus peaking.</p>
+      <p class="lead">Browsey, the File & Photo Browser for Mac. Your files and photos, in one place. Show two folders side by side, search as you type, and view photos and RAWs in the same window.</p>
     </div>
     <div class="page-body">
       
@@ -50,82 +50,123 @@
     <img class="hero-icon" src="icon.svg" alt="" width="64" height="64">
     <h1>Browsey: File &amp; Photo Browser</h1>
   </div>
-  <p class="hero-motto">See everything. Find anything.</p>
-  <p>Browsey is a fast, native file browser and professional photo viewer for macOS. If you know Finder, you already know most of it. These guides show you the rest.</p>
+  <p class="hero-motto">Your files and photos, in one place.</p>
+  <p>Browsey is a fast file browser and photo viewer for Mac. Show two folders side by side, search as you type, and view photos and RAWs in the same window.</p>
   <div class="buttons">
-    <a class="button primary" href="getting-started.html">Start with the basics</a>
-    <a class="button secondary" href="https://github.com/mdemirhan/browsey/releases/latest/download/Browsey-arm64.dmg">Download Browsey</a>
+    <a class="button primary" href="https://github.com/mdemirhan/browsey/releases/latest/download/Browsey-arm64.dmg">Download Browsey</a>
+    <a class="button secondary" href="#guide">See the guide</a>
   </div>
-  <div class="appearance" hidden><span class="appearance-label">Appearance</span><div class="theme-switch named" role="group" aria-label="Appearance" hidden><button type="button" data-theme-choice="auto" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="10" rx="1.5"/><path d="M7 16.5h6M10 13.5v3"/></svg><span>Auto</span></button><button type="button" data-theme-choice="light" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.5"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M4.3 15.7l1.4-1.4M14.3 5.7l1.4-1.4"/></svg><span>Light</span></button><button type="button" data-theme-choice="dark" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 12.5A6.5 6.5 0 0 1 7.5 4a6.5 6.5 0 1 0 8.5 8.5z"/></svg><span>Dark</span></button></div></div>
   <p class="hero-brew">Or with <a href="https://brew.sh">Homebrew</a>: <code class="copyable">brew install --cask mdemirhan/tap/browsey</code></p>
-  <p class="hero-meta">macOS 26 Tahoe or later · Apple silicon · Free</p>
-  <div class="hero-shot"><figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/two-panes.webp?v=7fe4cf4f0c" alt="Browsey with a folder tree on the left and two panes side by side: a photos folder in List view with three photos selected, and a Portfolio folder in Preview Rows where those three have just been copied" width="900" height="566" loading="lazy" decoding="async"><img class="look-dark" src="img/two-panes-dark.webp?v=dd543a7b54" alt="Browsey with a folder tree on the left and two panes side by side: a photos folder in List view with three photos selected, and a Portfolio folder in Preview Rows where those three have just been copied" width="900" height="566" loading="lazy" decoding="async"></button></figure></div>
+  <div class="appearance" hidden><span class="appearance-label">Appearance</span><div class="theme-switch named" role="group" aria-label="Appearance" hidden><button type="button" data-theme-choice="auto" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="10" rx="1.5"/><path d="M7 16.5h6M10 13.5v3"/></svg><span>Auto</span></button><button type="button" data-theme-choice="light" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.5"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M4.3 15.7l1.4-1.4M14.3 5.7l1.4-1.4"/></svg><span>Light</span></button><button type="button" data-theme-choice="dark" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 12.5A6.5 6.5 0 0 1 7.5 4a6.5 6.5 0 1 0 8.5 8.5z"/></svg><span>Dark</span></button></div></div>
+  <p class="hero-meta">Free · No account, no tracking · macOS 26 Tahoe or later · Apple silicon</p>
+  <figure class="clip" id="clip-6" data-pace="4000" aria-label="Browsey in eight pictures"><div class="clip-stage"><div class="clip-frames"><div class="clip-frame current" data-caption="See wide and tall photos side by side, with no cropping or wasted space."><img class="look-light" src="img/hero-photos.webp?v=e0e0775d32" alt="A photographer's photos in List view on the left, and the chosen ones on the right in Preview Rows, wide and upright photos each whole" width="1000" height="660" loading="lazy" decoding="async"><img class="look-dark" src="img/hero-photos-dark.webp?v=4308c5a1e0" alt="A photographer's photos in List view on the left, and the chosen ones on the right in Preview Rows, wide and upright photos each whole" width="1000" height="660" loading="lazy" decoding="async"></div><div class="clip-frame" data-caption="Show two folders side by side."><img class="look-light" src="img/hero-panes.webp?v=ac1a5b368b" alt="The files of a kitchen renovation in List view on the left, and a trip's documents, photos and movies in Icons view on the right" width="1000" height="660" loading="lazy" decoding="async"><img class="look-dark" src="img/hero-panes-dark.webp?v=37ddae086b" alt="The files of a kitchen renovation in List view on the left, and a trip's documents, photos and movies in Icons view on the right" width="1000" height="660" loading="lazy" decoding="async"></div><div class="clip-frame" data-caption="See what will happen before a file is replaced."><img class="look-light" src="img/hero-conflict.webp?v=8b0e97a3ef" alt="Seven files pasted into a folder that already has five of them: each row says what will happen, with the size and date of both files" width="1000" height="660" loading="lazy" decoding="async"><img class="look-dark" src="img/hero-conflict-dark.webp?v=bb71f2064e" alt="Seven files pasted into a folder that already has five of them: each row says what will happen, with the size and date of both files" width="1000" height="660" loading="lazy" decoding="async"></div><div class="clip-frame" data-caption="Read and edit code."><img class="look-light" src="img/hero-code.webp?v=85970371a0" alt="A folder of Swift files on the left, and the code of the selected one on the right" width="1000" height="660" loading="lazy" decoding="async"><img class="look-dark" src="img/hero-code-dark.webp?v=989a5d65d4" alt="A folder of Swift files on the left, and the code of the selected one on the right" width="1000" height="660" loading="lazy" decoding="async"></div><div class="clip-frame" data-caption="A fast RAW viewer for professionals."><img class="look-light" src="img/hero-viewer.webp?v=34bb539803" alt="A landscape under a colorful sky in the Viewer, with its histogram, its camera settings and the filmstrip" width="1000" height="660" loading="lazy" decoding="async"><img class="look-dark" src="img/hero-viewer-dark.webp?v=30b26bd173" alt="A landscape under a colorful sky in the Viewer, with its histogram, its camera settings and the filmstrip" width="1000" height="660" loading="lazy" decoding="async"></div><div class="clip-frame" data-caption="Compare photos and keep the best one."><img class="look-light" src="img/hero-compare.webp?v=70ca5ca178" alt="Two photos of a lighthouse side by side in Compare, a wave breaking in one" width="1000" height="660" loading="lazy" decoding="async"><img class="look-dark" src="img/hero-compare-dark.webp?v=154fb6449c" alt="Two photos of a lighthouse side by side in Compare, a wave breaking in one" width="1000" height="660" loading="lazy" decoding="async"></div><div class="clip-frame" data-caption="See what takes up the most space."><img class="look-light" src="img/hero-sizes.webp?v=092d17e39d" alt="A film project with a size on every folder and movie, the largest in red, and a bar with the folder's total" width="1000" height="660" loading="lazy" decoding="async"><img class="look-dark" src="img/hero-sizes-dark.webp?v=11682d50cc" alt="A film project with a size on every folder and movie, the largest in red, and a bar with the folder's total" width="1000" height="660" loading="lazy" decoding="async"></div><div class="clip-frame" data-caption="Compare two folders and see what is different."><img class="look-light" src="img/hero-diff.webp?v=fc33325334" alt="A folder and its backup side by side, a colored mark beside each file that differs, and the counts above" width="1000" height="660" loading="lazy" decoding="async"><img class="look-dark" src="img/hero-diff-dark.webp?v=e50e05b5f9" alt="A folder and its backup side by side, a colored mark beside each file that differs, and the counts above" width="1000" height="660" loading="lazy" decoding="async"></div></div><button type="button" class="clip-arrow previous" aria-label="Previous picture"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" class="clip-arrow next" aria-label="Next picture"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div><div class="clip-controls"><button type="button" class="clip-play" aria-label="Play">▶</button><div class="clip-dots"><button type="button" class="clip-dot" aria-label="Step 1 of 8" aria-current="step"></button><button type="button" class="clip-dot" aria-label="Step 2 of 8"></button><button type="button" class="clip-dot" aria-label="Step 3 of 8"></button><button type="button" class="clip-dot" aria-label="Step 4 of 8"></button><button type="button" class="clip-dot" aria-label="Step 5 of 8"></button><button type="button" class="clip-dot" aria-label="Step 6 of 8"></button><button type="button" class="clip-dot" aria-label="Step 7 of 8"></button><button type="button" class="clip-dot" aria-label="Step 8 of 8"></button></div></div><figcaption class="clip-caption" aria-live="polite">See wide and tall photos side by side, with no cropping or wasted space.</figcaption></figure>
 </section>
 
-<h2 class="section-title" id="guides">Start here</h2>
-<p class="section-lead">A short guide to each part of Browsey, each about five minutes. <a href="features.html">All features</a> lists everything, area by area.</p>
+<h2 class="section-title" id="what-you-can-do">Common tasks</h2>
 
 <div class="cards">
-  <a class="card" href="getting-started.html">
-    <div class="card-picture"><img class="look-light" src="img/two-panes.webp?v=7fe4cf4f0c" alt="" loading="lazy"><img class="look-dark" src="img/two-panes-dark.webp?v=dd543a7b54" alt="" loading="lazy"></div>
-    <div class="card-text"><h3 id="getting-started">Getting started</h3><p>Install, find your way around the window, and learn the handful of keys that make Browsey fast.</p></div>
+  <a class="card" href="preview.html">
+    <div class="card-picture"><img class="look-light" src="img/card-preview.webp?v=2131cb9c0e" alt="" loading="lazy"><img class="look-dark" src="img/card-preview-dark.webp?v=6bdc8c182f" alt="" loading="lazy"></div>
+    <div class="card-text"><h3 id="use-browsey-instead-of-preview">Use Browsey instead of Preview</h3><p>Look through photos, PDFs, documents and movies without opening each one.</p></div>
   </a>
-  <a class="card" href="finding-files.html">
-    <div class="card-picture"><img class="look-light" src="img/filter.webp?v=54fceddf44" alt="" loading="lazy"><img class="look-dark" src="img/filter-dark.webp?v=65819a4ad9" alt="" loading="lazy"></div>
-    <div class="card-text"><h3 id="finding-files">Finding files</h3><p>Jump to a folder with Go To, type to filter, narrow with the Filter Bar, and find any file in moments, with results as you type.</p></div>
+  <a class="card" href="tidy.html">
+    <div class="card-picture"><img class="look-light" src="img/card-tidy.webp?v=7efed6ff0e" alt="" loading="lazy"><img class="look-dark" src="img/card-tidy-dark.webp?v=6b8ac49b6a" alt="" loading="lazy"></div>
+    <div class="card-text"><h3 id="free-up-disk-space">Free up disk space</h3><p>See your largest files and delete the ones you don't need.</p></div>
   </a>
-  <a class="card" href="sidebar.html">
-    <div class="card-picture"><img class="look-light" src="img/folder-tree.webp?v=a7f9b24eb8" alt="" loading="lazy"><img class="look-dark" src="img/folder-tree-dark.webp?v=2f4103a563" alt="" loading="lazy"></div>
-    <div class="card-text"><h3 id="sidebar-and-folder-tree">Sidebar and folder tree</h3><p>Favorites and your disks, a folder tree you expand in place, and options that fold, shorten and pin it as you go.</p></div>
+  <a class="card" href="compare.html">
+    <div class="card-picture"><img class="look-light" src="img/card-compare.webp?v=e91f457287" alt="" loading="lazy"><img class="look-dark" src="img/card-compare-dark.webp?v=1ad13392b7" alt="" loading="lazy"></div>
+    <div class="card-text"><h3 id="compare-two-folders">Compare two folders</h3><p>See what is different and copy what is missing.</p></div>
   </a>
-  <a class="card" href="copy-and-move.html">
-    <div class="card-picture"><img class="look-light" src="img/cut-paste.webp?v=f83822b319" alt="" loading="lazy"><img class="look-dark" src="img/cut-paste-dark.webp?v=1bc33969ae" alt="" loading="lazy"></div>
-    <div class="card-text"><h3 id="copying-and-moving">Copying and moving</h3><p>Copy between two panes with one key, cut and paste for real, gather files from many folders, and undo anything.</p></div>
-  </a>
-  <a class="card" href="tabs.html">
-    <div class="card-picture"><img class="look-light" src="img/tab-view.webp?v=70fa41ced6" alt="" loading="lazy"><img class="look-dark" src="img/tab-view-dark.webp?v=788ea70659" alt="" loading="lazy"></div>
-    <div class="card-text"><h3 id="tabs-panes-and-windows">Tabs, panes and windows</h3><p>Tabs that keep everything as you left it, two panes in any tab, and layouts you bring back with a key.</p></div>
-  </a>
-  <a class="card" href="views.html">
-    <div class="card-picture"><img class="look-light" src="img/views-grid.webp?v=eb58f06ddb" alt="" loading="lazy"><img class="look-dark" src="img/views-grid-dark.webp?v=54c4b46b8b" alt="" loading="lazy"></div>
-    <div class="card-text"><h3 id="views-and-photos">Views and photos</h3><p>Six views, captions and backgrounds for pictures, sidecar files folded away, and a view each folder keeps.</p></div>
-  </a>
-  <a class="card" href="photos.html">
-    <div class="card-picture"><img src="img/picture-compare.webp?v=21b85d9664" alt="" loading="lazy"></div>
-    <div class="card-text"><h3 id="viewing-and-culling-photos">Viewing and culling photos</h3><p>Check focus and exposure with one key, compare shots side by side, and sort a shoot with tag keys.</p></div>
+  <a class="card" href="collect.html">
+    <div class="card-picture"><img class="look-light" src="img/card-collect.webp?v=18f9a8a807" alt="" loading="lazy"><img class="look-dark" src="img/card-collect-dark.webp?v=1e02f19eb2" alt="" loading="lazy"></div>
+    <div class="card-text"><h3 id="collect-files-from-several-folders">Collect files from several folders</h3><p>Copy files from different places and paste them together.</p></div>
   </a>
   <a class="card" href="culling.html">
-    <div class="card-picture"><img src="img/picture-viewer.webp?v=d3ead285fa" alt="" loading="lazy"></div>
-    <div class="card-text"><h3 id="culling-a-shoot">Culling a shoot</h3><p>From a full card to the keepers: a first pass with tag keys, focus and sharpness checked, bursts compared, the picks gathered and named.</p></div>
+    <div class="card-picture"><img class="look-light" src="img/card-culling.webp?v=37e92ebfba" alt="" loading="lazy"><img class="look-dark" src="img/card-culling-dark.webp?v=e2f87e6314" alt="" loading="lazy"></div>
+    <div class="card-text"><h3 id="pick-the-best-photos-from-a-shoot">Pick the best photos from a shoot</h3><p>Compare similar photos and tag the best ones.</p></div>
   </a>
-  <a class="card" href="reading.html">
-    <div class="card-picture"><img class="look-light" src="img/markdown-pane.webp?v=1eb91b2456" alt="" loading="lazy"><img class="look-dark" src="img/markdown-pane-dark.webp?v=6c87ced3ec" alt="" loading="lazy"></div>
-    <div class="card-text"><h3 id="reading-and-editing-files">Reading and editing files</h3><p>Code, Markdown, PDFs, Office files and media right in the pane, with a quick edit when you need one.</p></div>
-  </a>
-  <a class="card" href="renaming.html">
-    <div class="card-picture"><img class="look-light" src="img/batch-rename.webp?v=4a22df38a7" alt="" loading="lazy"><img class="look-dark" src="img/batch-rename-dark.webp?v=ef8f089a49" alt="" loading="lazy"></div>
-    <div class="card-text"><h3 id="renaming-converting-and-archives">Renaming, converting and archives</h3><p>Rename one file or a whole shoot by date, camera or lens, convert images, and make and open archives in place.</p></div>
-  </a>
-  <a class="card" href="sizes.html">
-    <div class="card-picture"><img class="whole look-light" src="img/folder-sizes.webp?v=4457c12bb0" alt="" loading="lazy"><img class="whole look-dark" src="img/folder-sizes-dark.webp?v=08dd5ef9fd" alt="" loading="lazy"></div>
-    <div class="card-text"><h3 id="sizes-and-information">Sizes and information</h3><p>See what takes up the space without changing your view, measure folders, and read everything a file can tell you.</p></div>
-  </a>
-  <a class="card" href="keys.html">
-    <div class="card-picture"><img class="look-light" src="img/command-palette.webp?v=71461ce18c" alt="" loading="lazy"><img class="look-dark" src="img/command-palette-dark.webp?v=485c6a761a" alt="" loading="lazy"></div>
-    <div class="card-text"><h3 id="keys-and-settings">Keys and settings</h3><p>Run any command by name, give it the keys you want, and make Browsey work your way.</p></div>
+  <a class="card" href="code.html">
+    <div class="card-picture"><img class="look-light" src="img/card-code.webp?v=ca4d373650" alt="" loading="lazy"><img class="look-dark" src="img/card-code-dark.webp?v=4ae5500f16" alt="" loading="lazy"></div>
+    <div class="card-text"><h3 id="read-and-edit-code">Read and edit code</h3><p>Look through a project and edit its files without opening an editor.</p></div>
   </a>
 </div>
 
-<section class="finder wide" id="finder">
-  <h2 id="coming-from-finder">Coming from Finder?</h2>
-  <p>Finder's keys, Quick Look, tabs, Finder tags, drag and drop and the sidebar all work as in Finder. Three differences are worth knowing on day one:</p>
-  <ul>
-    <li><kbd>Space</kbd> opens the file in Browsey's own viewer, right in the pane. Quick Look is on <kbd>⌘Y</kbd>, and you can give it <kbd>Space</kbd> in Settings if you prefer.</li>
-    <li>Cut files with <kbd>⌘X</kbd>, then paste them with <kbd>⌘V</kbd> to move them. You can gather files from several folders before you paste. Files you copy in Browsey paste in Finder and other apps, and files copied there paste here.</li>
-    <li>Typing in a folder filters it to the names with those letters, rather than jumping to one. <kbd>Esc</kbd> shows everything again.</li>
-  </ul>
-  <p><a href="getting-started.html#coming-from-finder">More on what's the same and what's different →</a></p>
-</section>
+<h2 class="section-title" id="your-work">What do you work with?</h2>
+
+<div class="paths">
+  <section class="path">
+    <figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/path-photos.webp?v=39adf707b9" alt="Wide, upright and broad photos in Preview Rows, each whole" width="1000" height="666" loading="lazy" decoding="async"><img class="look-dark" src="img/path-photos-dark.webp?v=70fc0ebaeb" alt="Wide, upright and broad photos in Preview Rows, each whole" width="1000" height="666" loading="lazy" decoding="async"></button></figure>
+    <h3 id="photos">Photos</h3>
+    <p>View and compare photos, and keep the best ones.</p>
+    <ul>
+      <li><a href="culling.html">Pick the best photos from a shoot</a></li>
+      <li><a href="photos.html#check-a-shot-with-one-key">Check focus and exposure</a></li>
+      <li><a href="renaming.html#build-name">Name photos by date and camera</a></li>
+      <li><a href="convert.html">Convert images</a></li>
+    </ul>
+  </section>
+  <section class="path">
+    <figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/path-code.webp?v=8ad5054878" alt="A folder of Swift files on the left, and the code of the selected one on the right" width="1000" height="666" loading="lazy" decoding="async"><img class="look-dark" src="img/path-code-dark.webp?v=1fc5376307" alt="A folder of Swift files on the left, and the code of the selected one on the right" width="1000" height="666" loading="lazy" decoding="async"></button></figure>
+    <h3 id="code">Code</h3>
+    <p>Browse a project, and read and edit its files.</p>
+    <ul>
+      <li><a href="code.html">Read and edit code</a></li>
+      <li><a href="finding-files.html">Find files</a></li>
+      <li><a href="reading.html#markdown">Read Markdown files</a></li>
+      <li><a href="compare.html">Compare two folders</a></li>
+    </ul>
+  </section>
+  <section class="path">
+    <figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/path-documents.webp?v=3804a0a782" alt="A trip's files on the left, and the selected PDF on the right" width="1000" height="666" loading="lazy" decoding="async"><img class="look-dark" src="img/path-documents-dark.webp?v=1950298e2b" alt="A trip's files on the left, and the selected PDF on the right" width="1000" height="666" loading="lazy" decoding="async"></button></figure>
+    <h3 id="documents">Documents</h3>
+    <p>Read your documents without opening each one in its own app.</p>
+    <ul>
+      <li><a href="preview.html">Use Browsey instead of Preview</a></li>
+      <li><a href="collect.html">Collect files from several folders</a></li>
+      <li><a href="clouds.html">iCloud and other cloud drives</a></li>
+      <li><a href="tidy.html">Free up disk space</a></li>
+    </ul>
+  </section>
+</div>
+
+<h2 class="section-title" id="guide">The full guide</h2>
+
+<div class="guide-index">
+  <section>
+    <h3 id="basics">Basics</h3>
+    <ul>
+      <li><a class="guide-link" href="getting-started.html">Getting started</a> <span>Install Browsey and learn the basics</span></li>
+      <li><a class="guide-link" href="switching.html">Coming from Finder or Windows</a> <span>What is different in Browsey</span></li>
+      <li><a class="guide-link" href="sidebar.html">Sidebar and folder tree</a> <span>Favorites, disks, cloud drives and folders</span></li>
+      <li><a class="guide-link" href="tabs.html">Tabs, panes and windows</a> <span>Work in several folders at once</span></li>
+      <li><a class="guide-link" href="views.html">Views</a> <span>Choose how a folder looks</span></li>
+      <li><a class="guide-link" href="keys.html">Shortcuts and settings</a> <span>Change keys and the look of Browsey</span></li>
+    </ul>
+  </section>
+  <section>
+    <h3 id="working-with-files">Working with files</h3>
+    <ul>
+      <li><a class="guide-link" href="finding-files.html">Finding files</a> <span>Go to a folder, filter and search</span></li>
+      <li><a class="guide-link" href="copy-and-move.html">Copying, moving and deleting</a> <span>Between folders and apps</span></li>
+      <li><a class="guide-link" href="safety.html">How Browsey protects your files</a> <span>What happens when something goes wrong</span></li>
+      <li><a class="guide-link" href="new-files.html">New files and folders</a> <span>From scratch or from a template</span></li>
+      <li><a class="guide-link" href="renaming.html">Renaming files</a> <span>One file or many at once</span></li>
+      <li><a class="guide-link" href="archives.html">Zip files and other archives</a> <span>Make and extract them</span></li>
+      <li><a class="guide-link" href="sizes.html">File and folder sizes</a> <span>See what takes up space</span></li>
+      <li><a class="guide-link" href="info.html">File info and tags</a> <span>Details, tags and permissions</span></li>
+      <li><a class="guide-link" href="clouds.html">iCloud and other cloud drives</a> <span>See which files are on your Mac</span></li>
+    </ul>
+  </section>
+  <section>
+    <h3 id="photos-and-documents">Photos and documents</h3>
+    <ul>
+      <li><a class="guide-link" href="viewer.html">The Viewer</a> <span>See files large, one after another</span></li>
+      <li><a class="guide-link" href="photos.html">Photos and RAWs</a> <span>See which photos are sharp, and keep the best</span></li>
+      <li><a class="guide-link" href="reading.html">Documents, code and media</a> <span>Read and edit without opening another app</span></li>
+      <li><a class="guide-link" href="convert.html">Converting images</a> <span>Change the format or size</span></li>
+    </ul>
+  </section>
+</div>
 
         
       </article>
@@ -134,7 +175,7 @@
 
   <footer class="site-footer">
     <div class="footer-inner">
-      <p><img src="icon.svg" alt="" width="20" height="20"> Browsey is a fast, native file browser and professional photo viewer for macOS 26 and Apple silicon. Free to use, all rights reserved.</p>
+      <p><img src="icon.svg" alt="" width="20" height="20"> Browsey is a fast file browser and photo viewer for macOS 26 and Apple silicon. Free to use, all rights reserved.</p>
       <ul>
         <li><a href="https://github.com/mdemirhan/browsey/releases/latest/download/Browsey-arm64.dmg">Download</a></li>
         <li><a href="https://github.com/mdemirhan/browsey/issues">Report an issue</a></li>
