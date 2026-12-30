@@ -2,7 +2,7 @@ blank_issues_enabled: false
 contact_links:
   - name: Browsey Help
     url: https://browsey.app/
-    about: How to use Browsey, with pictures, and a page for each area.
-  - name: All Features
-    url: https://browsey.app/features.html
-    about: Everything Browsey does, by area. Check here before suggesting a feature.
+    about: How to use Browsey, with pictures, from the jobs it does to each of its keys.
+  - name: What Browsey already does
+    url: https://browsey.app/#guide
+    about: The guide has a page for each area, and a search. Check here before suggesting a feature.

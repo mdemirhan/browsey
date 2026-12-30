@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thank you for the idea. Browsey may already do it: [All Features](https://browsey.app/features.html) lists everything, and the [open issues](https://github.com/mdemirhan/browsey/issues) may have it too.
+        Thank you for the idea. Browsey may already do it: search [the guide](https://browsey.app/), and the [open issues](https://github.com/mdemirhan/browsey/issues) may have it too.
 
   - type: textarea
     id: request
