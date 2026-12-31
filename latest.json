@@ -1,6 +1,6 @@
 {
-  "version": "4.0.0",
-  "zip": "https://github.com/mdemirhan/browsey/releases/download/v4.0.0/Browsey-arm64.zip",
-  "diskImage": "https://github.com/mdemirhan/browsey/releases/download/v4.0.0/Browsey-arm64.dmg",
+  "version": "4.0.1",
+  "zip": "https://github.com/mdemirhan/browsey/releases/download/v4.0.1/Browsey-arm64.zip",
+  "diskImage": "https://github.com/mdemirhan/browsey/releases/download/v4.0.1/Browsey-arm64.dmg",
   "minimumMacOS": "26.0"
 }
