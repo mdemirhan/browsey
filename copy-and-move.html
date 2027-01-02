@@ -54,6 +54,7 @@
     <tr><td><kbd>⌘Z</kbd></td><td>Undo</td></tr>
   </tbody>
 </table>
+<p>A copy keeps the dates of the original file. Your Mac stays awake until the copy is finished, unless you close the lid.</p>
 <p>Files you cut show a scissors mark until you paste them. To see what you copied or cut, click the Clipboard button in the toolbar.</p>
 <figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img class="look-light" src="img/cut-paste.webp?v=3fcf40f5bb" alt="Six files in Downloads cut with Command-X, marked with scissors, and the toolbar's Clipboard button listing them" width="1000" height="660" loading="lazy" decoding="async"><img class="look-dark" src="img/cut-paste-dark.webp?v=1abba6a475" alt="Six files in Downloads cut with Command-X, marked with scissors, and the toolbar's Clipboard button listing them" width="1000" height="660" loading="lazy" decoding="async"></button><figcaption>Press ⌘X to cut files. The Clipboard button lists them until you paste.</figcaption></figure>
 
@@ -147,7 +148,10 @@
 <h2 id="when-the-disk-is-too-full">When Browsey asks first</h2>
 <ul>
   <li><strong>Not enough space:</strong> Browsey tells you before it copies anything. Free up space, or choose to continue anyway.</li>
+  <li><strong>Deleting permanently:</strong> press Stop to keep the files that aren't deleted yet. The files that are already deleted can't be brought back.</li>
   <li><strong>No Trash:</strong> some disks have no Trash. Files you delete there are gone for good.</li>
+  <li><strong>A read-only folder of yours:</strong> Browsey asks before it moves files out of it to the Trash. The folder stays read-only, and <kbd>⌘Z</kbd> puts the files back. For anything else that needs the folder changed, such as a rename or a paste, Browsey offers to make it writable first.</li>
+  <li><strong>An administrator's permission:</strong> some files can only be deleted with an administrator's password. Browsey lists them with a Show in Finder button. Delete them in Finder, which asks for the password.</li>
   <li><strong>Passwords and keys:</strong> Copy Contents (<kbd>⇧⌘C</kbd>) asks before it copies the text in files such as <code>.env</code> files and SSH keys. You don't see this when you copy the files themselves.</li>
 </ul>
 

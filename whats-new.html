@@ -48,7 +48,73 @@
         <section class="series"><h2 id="browsey-4">Browsey 4</h2><div class="series-overview"><p>Browsey 4 works better with your other apps and your cloud drives.</p>
 <p>You can rate RAW photos in Browsey and use the same ratings in Lightroom and Capture One. You can open photos, videos, documents and text files in Browsey from Finder. Your cloud drives are in the sidebar, and you can see which files are on your Mac. You can also compare two folders.</p>
 <p>Browsey now tells you when there is a new version.</p>
-</div><section class="release"><h3 id="v4.0.5">Browsey 4.0.5 <span class="release-day">January 1, 2027</span></h3><p>Browsey 4.0.5 makes it much easier to compare two folders. You can now scroll both folders together, and the same files stay side by side.</p>
+</div><section class="release"><h3 id="v4.1.0">Browsey 4.1.0 <span class="release-day">January 2, 2027</span></h3><p>Browsey 4.1 makes it easier to find a file you just saved or downloaded. It also helps you when a file or folder is protected.</p>
+<p>Many small things now work better too, from search to the Viewer.</p>
+<h4 id="v4.1.0-search">Search</h4>
+<ul>
+<li><strong>Find files from the last few minutes or hours.</strong> Type <code>added:&lt;30min</code> in the search field to find what you just downloaded. Type <code>modified:&lt;3h</code> to find files you changed in the last 3 hours. <a href="finding-files.html#conditions">Search by size, date and more →</a></li>
+<li><strong>Search by time of day.</strong> For example, <code>modified:&gt;=todayT14:30</code> finds files changed since 2:30 this afternoon. You can also type <code>todayT2:30pm</code>.</li>
+<li><strong>Search by year.</strong> For example, <code>modified:2026</code> finds files changed in 2026. <code>modified:&lt;2026</code> finds older ones.</li>
+<li><strong>Search for more than one date.</strong> Put a comma between the dates, without a space. For example, <code>modified:today,2026-03</code> finds files changed today or in March 2026.</li>
+<li><strong>Choose from your own tags.</strong> Type <code>tag:</code> and the list shows the tags you use on this Mac. Before, it showed only the seven colors.</li>
+<li><strong>Check what your search means.</strong> The list under the search field now explains every value you type. For example, it reads <code>ext:py,pdf</code> as “PY or PDF files”. Before, it explained only the last one.</li>
+<li><strong>Results follow your changes.</strong> When you rename, move or delete a file in one window, the search results in your other windows, tabs and panes now change too.</li>
+<li><strong>Know when there may be more results.</strong> If you stop a search, Browsey keeps what it found and tells you the search stopped early. Click Search Again to start over.</li>
+<li><strong>Refresh your results with ⌘R.</strong> A line under the search field now reminds you.</li>
+<li><strong>The magnifier's menu is shorter.</strong> It now has only the search options. To search by kind, size or date, start typing in the search field and choose from the list, or choose Edit ▸ Advanced Search.</li>
+</ul>
+<h4 id="v4.1.0-protected-files-and-folders">Protected files and folders</h4>
+<ul>
+<li><strong>Work in read-only folders.</strong> If you rename, paste or make something in a read-only folder of yours, Browsey now offers to make the folder writable. Then you can try again. <a href="copy-and-move.html#when-the-disk-is-too-full">When Browsey asks first →</a></li>
+<li><strong>Move files out of a read-only folder to the Trash.</strong> Browsey asks you first, and the folder stays read-only. You can undo it.</li>
+<li><strong>Delete files that need an administrator's password.</strong> Browsey now lists these files and shows them to you in Finder, where you can delete them.</li>
+<li><strong>Delete Immediately also deletes read-only folders</strong> inside the folder you chose. Before, it stopped when it reached one.</li>
+</ul>
+<h4 id="v4.1.0-copy-move-and-delete">Copy, move and delete</h4>
+<ul>
+<li><strong>Copies keep the date the original was created.</strong> Before, a copy on another disk could show the day you copied it.</li>
+<li><strong>Your Mac stays awake during a long copy.</strong> The screen can still turn off. Closing the lid still puts your Mac to sleep.</li>
+<li><strong>Stop a large delete at any time.</strong> Stop now works while Delete Immediately is inside a large folder. Files that are already deleted can't be brought back.</li>
+<li><strong>Eject a server that isn't responding.</strong> After a short wait, Browsey now offers Force Eject. Changes that aren't saved to the server yet are lost if you use it.</li>
+<li><strong>Find the files you just made.</strong> When you compress or convert files into a folder that isn't open, Browsey now tells you which folder they are in. Click Show to go there.</li>
+</ul>
+<h4 id="v4.1.0-getting-around">Getting around</h4>
+<ul>
+<li><strong>Go up a folder without losing your place.</strong> Press ⌘↑, and the folder you came from is selected.</li>
+<li><strong>Open a folder in a new tab or in the other pane.</strong> Hold ⌘ for a new tab, or ⌥ for the other pane. Then click the folder in the folder tree, the path bar or Go To. In a list of files, double-click it. <a href="tabs.html">Tabs and panes →</a></li>
+<li><strong>Find a command by another word.</strong> Press ⇧⌘P and type “zip” to find Compress, or “dotfiles” to find Hidden Files. <a href="keys.html#the-command-palette">Find any command →</a></li>
+<li><strong>Find a shortcut by its keys.</strong> Type ⌘F in Quick Reference to see what it does. You can also type several words in any order.</li>
+<li><strong>Try again when a folder doesn't open.</strong> After you connect the disk again, click Try Again.</li>
+<li><strong>Do more with the parent folders at the top of the folder tree.</strong> Right-click one to open its menu. ⌘-click one to open it in a new tab.</li>
+<li><strong>Compare photos from the right-click menu.</strong> Select two or more photos, right-click and choose Compare.</li>
+</ul>
+<h4 id="v4.1.0-viewer">Viewer</h4>
+<ul>
+<li><strong>Zoom SVG drawings with the buttons in the toolbar.</strong> You can also see how far you have zoomed in.</li>
+<li><strong>Movies and sounds pause when you minimize the window.</strong></li>
+<li><strong>Go from the Viewer to the file in its folder.</strong> Right-click and choose Reveal in Folder.</li>
+<li><strong>The Edit button shows the name of your text editor.</strong> For example, it says Edit in Nova.</li>
+<li><strong>Esc closes the find bar first.</strong> Before, it could close the Viewer while you were still searching in a file.</li>
+</ul>
+<h4 id="v4.1.0-fixes">Fixes</h4>
+<ul>
+<li><strong>Searching is more predictable.</strong> The place you choose, such as your home folder, stays chosen when you type a new search. Changing a search option no longer brings back a search you closed.</li>
+<li><strong>Messages are clearer.</strong> If your filters hide the file you are looking for, Browsey now tells you. If a disk has no Trash, you now see one question instead of two messages. After you use Replace if Newer, Browsey tells you how many items it couldn't compare, such as apps.</li>
+<li><strong>Move to Trash works on all search results.</strong> Before, it did nothing if some of the selected files were already in the Trash.</li>
+<li><strong>Get Info on a sidebar folder shows that folder.</strong> Before, it showed the files in the list if several were selected. Open With in the File menu now also works on the folder selected in the folder tree.</li>
+<li><strong>Opening folders in new tabs is more reliable.</strong> Sometimes, holding ⌘ while you clicked a folder opened two tabs or an empty one. In search results, ⌘-click on a file in the path bar now opens the file's folder.</li>
+<li><strong>New Folder works from the folder tree.</strong> Before, ⇧⌘N did nothing while you were using the tree.</li>
+<li><strong>Compared folders stay lined up</strong> when you use Show All Items or Next Difference.</li>
+<li><strong>Photos on their side show the right dimensions.</strong> The Info panel now gives the width and height as you see them.</li>
+<li><strong>Correct a camera clock that was less than an hour fast.</strong> When you rename photos by Date Taken, you can correct the camera's clock. If you typed -0 hours and 30 minutes, the time in the new names moved forward instead of back. It now moves back. <a href="renaming.html">Rename your photos →</a></li>
+<li><strong>Everyday commands have small fixes.</strong> When you rename several files, you can start typing right away. Convert Images shows you the size it will use if yours is too large. If you compress one photo that has an XMP file, the zip file gets the photo's name. In Shortcuts, Restore Defaults asks before it resets all your keys.</li>
+<li><strong>The Views window works after you close other windows.</strong> Before, its lists could be empty. Press Esc to cancel a new name.</li>
+<li><strong>Typing a path in Japanese, Chinese or Korean is smoother.</strong> Suggestions no longer interrupt a word you are typing.</li>
+<li><strong>Photos and their XMP files stay together.</strong> In rare cases, changing what you had cut or copied could separate them.</li>
+<li><strong>Your typing is kept when a text file reloads.</strong> In rare cases, words typed at that moment were lost.</li>
+</ul>
+</section>
+<section class="release"><h3 id="v4.0.5">Browsey 4.0.5 <span class="release-day">January 1, 2027</span></h3><p>Browsey 4.0.5 makes it much easier to compare two folders. You can now scroll both folders together, and the same files stay side by side.</p>
 <p>Undo History is now in your toolbar, and you can use Browsey as your text editor.</p>
 <h4 id="v4.0.5-compare-two-folders-side-by-side">Compare two folders side by side</h4>
 <p><img loading="lazy" class="look-light" src="img/hero-diff.webp?v=2f904005f4" alt="A folder and its backup side by side, with the link button in the middle of the bar above them, and a colored mark beside each file that is different" /><img loading="lazy" class="look-dark" src="img/hero-diff-dark.webp?v=4b8ab78dfa" alt="A folder and its backup side by side, with the link button in the middle of the bar above them, and a colored mark beside each file that is different" /></p>
